@@ -1,0 +1,50 @@
+name: NYC 311 tests and image build
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+          cache: pip
+          cache-dependency-path: requirements-ci.txt
+      - name: Install test dependencies
+        run: python -m pip install -r requirements-ci.txt
+      - name: Run unit tests (mocked API; no dataset or model needed)
+        run: python -m unittest discover -s tests -v
+  docker-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build development inference image
+        run: docker build --tag nyc311-development-api:ci .
+      - name: Health check without model (readiness should be unavailable)
+        run: |
+          docker run -d --name nyc311-ci -p 127.0.0.1:18000:8000 nyc311-development-api:ci
+          python - <<'PY'
+          import time, urllib.request, urllib.error
+          for _ in range(40):
+              try:
+                  with urllib.request.urlopen('http://127.0.0.1:18000/health', timeout=2) as response:
+                      assert response.status == 200
+                  break
+              except (OSError, urllib.error.URLError):
+                  time.sleep(1)
+          else:
+              raise RuntimeError('Health endpoint did not become available')
+          try:
+              urllib.request.urlopen('http://127.0.0.1:18000/ready', timeout=2)
+          except urllib.error.HTTPError as exc:
+              assert exc.code == 503, exc.code
+          else:
+              raise AssertionError('Readiness should be 503 without a model mount')
+          PY
+      - name: Container logs
+        if: always()
+        run: docker logs nyc311-ci || true

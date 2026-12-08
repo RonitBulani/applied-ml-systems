@@ -1,0 +1,12 @@
+local_data/
+mlruns/
+mlflow.db
+*.joblib
+*.sqlite
+*.db
+*.pyc
+__pycache__/
+.venv/
+venv/
+.env
+archive.zip
