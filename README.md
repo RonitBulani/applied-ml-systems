@@ -1,21 +1,129 @@
-# NYC 311 MLflow SQLite tracking fix
+# Applied ML Systems
 
-Replaces the previous filesystem-backed MLflow import script. Copy `import_nyc311_mlflow.py` into your `E:\applied-ml-systems\applied_ml_starter` folder, replacing the old version. No retraining is involved; only historical development metrics are logged.
+I'm building this project to work through the practical steps of taking a machine-learning problem from raw data to a usable prediction service. The first application uses New York City's 311 service-request data to study how long complaints take to close. A second application, using Olist e-commerce orders, is planned to test which parts of the workflow can genuinely be reused across different datasets.
 
-From the project directory in PowerShell:
+The NYC 311 application is implemented and runs locally through FastAPI and Docker. The shared framework and Olist pipeline are **not yet implemented**.
+
+## NYC 311: predicting delayed closure
+
+The first experiment predicts whether a **completed** 311 request took more than 72 hours to close. I chose 72 hours as an analytical threshold; it is **not an official NYC service-level agreement**.
+
+Data comes from the [NYC Open Data 311 service requests dataset](https://data.cityofnewyork.us/resource/erm2-nwe9.json). The collector requests only selected fields and deliberately excludes incident addresses, names and exact coordinates.
+
+The workflow is:
+
+1. **Collect** requests in bounded date windows using ordered API pagination. Interrupted downloads can be resumed with `--resume`.
+2. **Audit** the saved JSONL pages against their manifests, record counts and SHA-256 checksums.
+3. **Prepare** a completed-case dataset. Records with inconsistent closure information or without a confirmed closed status are excluded.
+4. **Train and compare** a constant-rate baseline, a complaint-type logistic regression model and a logistic regression model with additional request fields.
+5. **Save and serve** the selected development model, including its feature order, threshold and checksum, through a local command-line interface or FastAPI.
+6. **Track** the earlier experiment results in MLflow. These were imported retrospectively rather than produced by MLflow-managed training runs.
+
+The selected model uses complaint type, borough, submission channel and the hour, weekday and month derived from the creation timestamp. Agency is not used by the model.
+
+## Data and evaluation
+
+Five complete seven-day collection windows were used: March and September 2024, March and September 2025, and September 2026.
+
+| Stage | Records |
+| --- | ---: |
+| Collected across the five windows | 331,827 |
+| Retained in the completed-case dataset | 323,977 |
+| Excluded by the preparation rules | 7,850 |
+| Closures taking more than 72 hours (retained cases) | 82,046 |
+
+The current **multiseason development experiment** trains on March and September 2024 (125,662 cases) and validates on March and September 2025 (129,783 cases). Its model and classification threshold were selected using the 2025 validation period. September 2026 was included in the combined dataset for integrity checks but was **not used to fit, score or select this multiseason model**.
+
+| Model | Validation average precision | ROC-AUC | F1 |
+| --- | ---: | ---: | ---: |
+| Constant-rate baseline | 0.233 | 0.500 | 0.378 |
+| Complaint type only | 0.803 | 0.946 | 0.788 |
+| Additional request features | **0.812** | **0.948** | **0.794** |
+
+The selected model uses a **0.40** classification threshold. The saved model reproduced the validation metrics before it was packaged.
+
+Complaint type explains most of the model's performance. Additional fields improved average precision only slightly, although category-level checks identified some differences within complaints such as Street Condition and Noise. I don't interpret the high overall scores as evidence that the model can reliably identify difficult cases in every service workflow.
+
+An earlier, separate experiment scored September 2026. As a result, that period is **no longer an untouched test set**. A fresh evaluation period is needed for further model development.
+
+## Run it locally
+
+The commands below assume you are in the repository root and have Python installed. The saved model and collected records are **not included** in Git; they must be generated locally or provided from your own trusted local copies.
+
+Install the inference and test dependencies:
 
 ```powershell
-python import_nyc311_mlflow.py `
-  --validation-report local_data/nyc311_multiseason_validation.json `
-  --model-dir local_data/nyc311_dev_model_v1
+python -m pip install -r requirements-ci.txt
+python -m unittest discover -s tests -v
 ```
 
-Expected output contains `NYC311_MLFLOW_HISTORICAL_IMPORT_COMPLETED`, `sqlite:///local_data/mlflow.db`, and three run IDs. A receipt at `local_data/nyc311_mlflow_import_receipt.json` prevents accidental duplicate imports.
-
-Open in another terminal:
+The collector is read-only and does nothing until `--execute` is supplied. For a one-day collection:
 
 ```powershell
+python collect_nyc311.py --start 2025-09-01 --end 2025-09-02 --output local_data/nyc311_2025_09_01 --max-rows 0 --execute
+python audit_collected_nyc311.py --collection local_data/nyc311_2025_09_01
+```
+
+If a download is interrupted, repeat the same collection command **with `--resume`**, keeping the existing output directory. Each new complete time window should use its own directory.
+
+To build a completed-case dataset, pass one or more **complete, disjoint** collection directories:
+
+```powershell
+python build_nyc311_training.py --collection local_data/nyc311_2025_09_01 --output-dir local_data/closed_cohort_example
+```
+
+The multiseason training and model-saving scripts expect the exact five windows described above. After collecting and combining those windows, they can be run as follows:
+
+```powershell
+python train_nyc311_multiseason.py --dataset-dir local_data/closed_cohort_multiseason --output local_data/nyc311_multiseason_validation.json
+python save_nyc311_model.py --dataset-dir local_data/closed_cohort_multiseason --validation-report local_data/nyc311_multiseason_validation.json --output-dir local_data/nyc311_dev_model_v1
+```
+
+The model-saving step refuses to overwrite an existing output directory.
+
+### Local prediction and API
+
+With the saved model available at `local_data/nyc311_dev_model_v1`:
+
+```powershell
+python predict_nyc311.py --model-dir local_data/nyc311_dev_model_v1 --input example_request.json
+python -m uvicorn nyc311_api:app --host 127.0.0.1 --port 8000
+```
+
+Use `http://127.0.0.1:8000/docs` to inspect the API. It exposes `GET /health`, `GET /ready` and `POST /predict`. The example request returns a delayed-closure probability of approximately **0.474432** under the saved development model, above the 0.40 threshold.
+
+### Docker
+
+The Docker image contains the API code and its dependencies, **not** the dataset or model. Build it and mount a locally generated, trusted model directory read-only:
+
+```powershell
+docker build -t nyc311-development-api:local .
+$modelPath = (Resolve-Path .\local_data\nyc311_dev_model_v1).Path
+docker run --rm --name nyc311-development -p 127.0.0.1:8000:8000 --mount "type=bind,source=$modelPath,target=/models/nyc311_dev_model_v1,readonly" nyc311-development-api:local
+```
+
+The container is intended for **localhost development**, not public deployment.
+
+### MLflow
+
+The existing model comparison was imported into a local SQLite-backed MLflow experiment named `nyc311-completed-case-development`. To repeat the import using the saved validation report and model:
+
+```powershell
+python -m pip install mlflow
+python import_nyc311_mlflow.py --validation-report local_data/nyc311_multiseason_validation.json --model-dir local_data/nyc311_dev_model_v1
 python -m mlflow ui --backend-store-uri sqlite:///local_data/mlflow.db --host 127.0.0.1 --port 5000
 ```
 
-Visit http://127.0.0.1:5000. Do not use the prior `--backend-store-uri ./local_data/mlruns` command. Keep the `local_data/` folder out of git. Importing the selected model logs a joblib artifact, which should only be loaded from trusted sources.
+The import records a receipt and refuses duplicate runs if that receipt already exists. MLflow is tracking earlier evidence here; it isn't responsible for training this model.
+
+## Tests and repository contents
+
+The `tests/` directory covers collector resumption, manifest and checksum guards, label handling, model input validation, mocked API behaviour and MLflow import checks. The GitHub Actions workflow in `.github/workflows/tests.yml` runs the tests and builds the Docker image in a clean environment. Its container smoke test checks service health and expected unavailability **without** a mounted model; it does not test real model inference in CI.
+
+The project still uses individual scripts in the repository root. It has not yet been reorganised into a shared multi-dataset package. Local datasets, MLflow databases, saved models and caches are excluded from Git.
+
+## Limitations and next work
+
+This is a **development study of completed requests**, not an operational delay prediction system for every incoming 311 report. Open requests are excluded from training, which introduces selection bias. The API provides data as observed when extracted; not every published field is proven to have held its current value when the request was created. The historical windows are limited to two weeks in each development year, rather than full-year coverage. Scores from this study should not be used to make real service decisions.
+
+Next I plan to separate shared training, evaluation and model-management code from the NYC-specific data logic, then apply it to the **Olist Brazilian e-commerce dataset** to predict late deliveries using purchase-time features. Olist is historical data, so its own temporal and data-leakage limitations will be evaluated separately. The intention is to demonstrate reuse through two working pipelines, rather than claim a general-purpose framework before the second one exists.
