@@ -36,8 +36,8 @@
 | Seller state | `olist_sellers_dataset.seller_state`, via item `seller_id` | **Provisional, not modelled** | Confirm historical seller-state and seller assignment at purchase; aggregate multi-seller orders consistently. |
 | Product category | `olist_products_dataset.product_category_name` joined by `product_id` | **Provisional, not modelled** | Catalog as-of timing unknown; categories missing for 610 product records. |
 | Product dimensions/weight | Product weight/length/height/width joined by `product_id` | **Provisional, not modelled** | Historical catalog values unknown; missing physical attributes for two products per field in raw audit. |
-| Estimated delivery date | `olist_orders_dataset.order_estimated_delivery_date` | **Diagnostic only** | Need evidence the exact value used for outcome was set at purchase and not later revised. |
-| Promised delivery days | `(estimated.date() - purchase.date()).days` | **Diagnostic only** | Same provenance gate as estimated date; especially important given the 0–7-day band appears only in the examined later cohort. |
+| Estimated delivery date | `olist_orders_dataset.order_estimated_delivery_date` | **Documented checkout-time meaning; diagnostic only for v1** | Published data dictionary says this estimate was communicated at purchase; retrospective immutability remains unverified. |
+| Promised delivery days | `(estimated.date() - purchase.date()).days` | **Candidate for a separate, explicitly provisional study; not used in v1 models** | Checkout-time meaning supported by the published data dictionary; source-system value history absent. The 0–7-day band appears only in the examined later cohort. |
 | Shipping limit | `olist_order_items_dataset.shipping_limit_date` | **Excluded** | No proof of availability at checkout; may be a later operational deadline. |
 | Approval timestamp | `olist_orders_dataset.order_approved_at` | **Excluded** | Approval can follow purchase. |
 | Carrier handoff, customer delivery timestamp | `order_delivered_carrier_date`, `order_delivered_customer_date` | **Excluded** | Post-purchase logistics observations; delivery timestamp only for labels. |
@@ -67,10 +67,10 @@
 
 ## Open evidence questions and acceptance gates
 
-1. **Delivery promise provenance:** Was `order_estimated_delivery_date` recorded at checkout, and could it be overwritten later? If evidence is absent, keep it diagnostic-only.
+1. **Delivery promise provenance:** The published Olist dataset dictionary describes `order_estimated_delivery_date` as the estimated date communicated at purchase, supporting a checkout-time interpretation. No change history proves that the retrospective value was never updated. Retain it as diagnostic-only in v1; any new experiment using it must explicitly disclose this remaining uncertainty. See [Olist data dictionary](https://github.com/aduverger/olist/blob/master/data/README.md).
 2. **Final cart provenance:** Are price, freight, item quantities and seller assignments immutable after checkout? Without evidence, retain the *retrospective proxy* designation.
 3. **Outcome coverage:** Is the original archive export/observation cutoff documented? It is not established by the CSVs inspected so far.
 4. **Operational availability:** Can a real purchase-time request supply every required field? If not, restrict the use case or redesign the prediction event.
 5. **Model readiness:** Require evaluation, calibration, drift, missingness and valid-input checks before advertising any order-late inference endpoint as reliable.
 
-**Current decision:** Keep the purchase-time/location logistic regression as the more conservative *development* baseline and the expanded cart model as an *exploratory* candidate. Do not save or deploy an Olist production model based on this contract alone.
+**Evidence update (2026-12-11):** The public field description supports the delivery promise being a checkout-time concept, but does not verify immutability in the archived CSV. The Olist estimated-promise audit is a separate read-only diagnostic, not model selection.\n\n**Current decision:** Keep the purchase-time/location logistic regression as the more conservative *development* baseline and the expanded cart model as an *exploratory* candidate. Do not save or deploy an Olist production model based on this contract alone.
