@@ -16,11 +16,11 @@ def probability_scores(y_true, probabilities, *, allow_single_class=False):
     labels = np.asarray(y_true)
     scores = np.asarray(probabilities)
     has_both_classes = len(set(labels)) == 2
+    roc_auc = None if allow_single_class and not has_both_classes else round(
+        float(roc_auc_score(labels, scores)), 6
+    )
     return {
         "average_precision": round(float(average_precision_score(labels, scores)), 6),
-        "roc_auc": (round(float(roc_auc_score(labels, scores)), 6)
-                    if has_both_classes else
-                    None if allow_single_class else
-                    round(float(roc_auc_score(labels, scores)), 6)),
+        "roc_auc": roc_auc,
         "brier_score": round(float(brier_score_loss(labels, scores)), 6),
     }
