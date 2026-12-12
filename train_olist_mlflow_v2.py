@@ -14,6 +14,7 @@ from pathlib import Path
 import numpy as np
 import sklearn
 
+from ml_common.integrity import sha256_file
 from compare_olist_promise_features import load_cases, make_model
 from evaluate_olist_alert_budgets import calibration, top_budget
 from evaluate_olist_windows import FEATURES, PURCHASE_GAP_DAYS, VALIDATION_MONTHS, evaluate, fold_boundaries, fold_indices
@@ -27,13 +28,6 @@ SOURCE_FILES = ("olist_customers_dataset.csv", "olist_orders_dataset.csv",
 METRICS = ("average_precision", "roc_auc", "brier_score")
 BUDGETS = (0.05, 0.10)
 
-
-def sha256_file(path):
-    h = hashlib.sha256()
-    with Path(path).open("rb") as source:
-        for block in iter(lambda: source.read(1024 * 1024), b""):
-            h.update(block)
-    return h.hexdigest()
 
 
 def source_manifest(data_dir):
