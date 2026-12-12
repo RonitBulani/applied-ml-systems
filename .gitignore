@@ -10,3 +10,6 @@ __pycache__/
 venv/
 .env
 archive.zip
+# Isolated project environments
+.venv-ci/
+.venv-experiments/

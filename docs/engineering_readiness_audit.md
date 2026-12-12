@@ -23,7 +23,7 @@ The project owner ran `powershell -NoProfile -ExecutionPolicy Bypass -File .\\sc
 
 The [data-source provenance note](data_sources_and_provenance.md) now links to the official NYC Open Data record and Olist's original Kaggle listing. It documents source caveats and explicitly **does not assert a verified Olist licence**. The README has been revised to show both case studies and the reusable components immediately, with clear limitations.
 
-An optional `requirements-experiments.txt` separates experiment packages from the pinned NYC inference environment. **Exact current MLflow and scikit-learn versions installed on the project owner's Windows machine have not yet been newly confirmed in this review.** Record `python -m pip show mlflow scikit-learn numpy` before attempting an isolated reproduction. An unconstrained future install is not a deterministic recreation of the 2026 training environment.
+An optional `requirements-experiments.txt` separates experiment packages from the pinned NYC inference environment. **On 12 December 2026, the project owner's Windows environment was confirmed as Python 3.14.0, NumPy 2.3.3, scikit-learn 1.7.2 and MLflow 3.18.0. These are current local environment versions, not verified versions of the original historical training runs.** Record `python -m pip show mlflow scikit-learn numpy` before attempting an isolated reproduction. An unconstrained future install is not a deterministic recreation of the 2026 training environment.
 
 ## Limitations and ranked follow-up
 
