@@ -1,8 +1,12 @@
 # Applied ML Systems
 
-I'm building this project to work through the practical steps of taking a machine-learning problem from raw data to a usable prediction service. The first application uses New York City's 311 service-request data to study how long complaints take to close. The second application studies historical Olist e-commerce delivery delays, with explicit checks for changing data, incomplete outcomes, and evaluation leakage.
+Two applied machine-learning case studies, built to examine the full path from raw data to reproducible evaluation—and to separate working engineering components from research-only results.
 
-The NYC 311 application runs locally through FastAPI and Docker. The Olist development pipeline and MLflow-managed fitting are implemented; **Olist does not yet have a packaged inference model or serving API**. The shared code currently covers file-integrity checks and binary probability metrics; it is deliberately not presented as a general training framework.
+- **NYC 311:** A completed-request closure-delay classifier, with data audits, chronological development validation, a saved model, and a **locally verified FastAPI/Docker prediction service**.
+- **Olist:** A retrospective delivered-order lateness ranking study, with chronological folds, feature-provenance checks, **actual-fit MLflow experiments**, and an investigated calibration failure.
+- **Shared utilities:** Tested file checksums and binary classification probability metrics. Dataset-specific targets, evaluation rules and model lifecycles remain separate.
+
+**Scope:** NYC 311 inference is a local development demonstration, not a production service or an all-incoming-request model. Olist has no packaged inference model or API, and its probabilities are not deployment-ready.
 
 ## NYC 311: predicting delayed closure
 
@@ -64,7 +68,7 @@ A further temporal sigmoid calibration experiment **worsened** Brier score and c
 
 The Olist v2 experiment `olist-delivery-v2-actual-training` fits three models **inside MLflow runs**. This differs from the earlier Olist and NYC 311 retrospective MLflow imports. The source CSVs, historical JSON results and SQLite tracking database remain local and outside Git. There is **no Olist model-serving endpoint**.
 
-Read the [full Olist technical case study](docs/olist_case_study.md), [purchase-time feature contract](docs/olist_purchase_time_feature_contract_v1.md) and [negative calibration analysis](docs/olist_temporal_calibration_negative_result.md).
+Read the [full Olist technical case study](docs/olist_case_study.md), [purchase-time feature contract](docs/olist_purchase_time_feature_contract_v1.md) and [negative calibration analysis](docs/olist_temporal_calibration_negative_result.md). Original dataset links, attribution and unresolved licence/provenance requirements are documented in [data sources and provenance](docs/data_sources_and_provenance.md).
 
 ### Reproducing Olist development training
 
