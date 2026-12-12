@@ -1,0 +1,63 @@
+name: NYC 311 incremental ordering diagnostic
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout tested collector
+        uses: actions/checkout@v4
+        with:
+          ref: feature/predictive-systems-v2
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - name: Measure ordering differences without disclosing source identifiers
+        run: |
+          python - <<'PY'
+          import json
+          from collections import Counter
+          from collect_nyc311_updates import query, timestamp
+          from collect_nyc311 import fetch
+          start, end = "2026-12-11T00:00:00", "2026-12-12T00:00:00"
+          rows = fetch(query(start, end, 100))
+          keys = [(x[":updated_at"], x[":id"]) for x in rows]
+          lex_inversions = sum(a >= b for a, b in zip(keys,keys[1:]))
+          date_inversions = sum(timestamp(a[0]) > timestamp(b[0]) for a,b in zip(keys,keys[1:]))
+          same_timestamp = sum(timestamp(a[0]) == timestamp(b[0]) for a,b in zip(keys,keys[1:]))
+          same_id = sum(a[1] == b[1] for a,b in zip(keys,keys[1:]))
+          same_pair = sum(a == b for a,b in zip(keys,keys[1:]))
+          timestamp_formats = dict(Counter("Z" if x[0].endswith("Z") else "offset" if "+" in x[0] else "naive" for x in keys))
+          numeric_inversions = None
+          try:
+              ids = [int(x[1],16) for x in keys]
+              numeric_inversions = sum(a >= b for (ta,a),(tb,b) in zip([(timestamp(t),i) for (t,_),i in zip(keys,ids)],[(timestamp(t),i) for (t,_),i in zip(keys,ids)][1:]))
+          except ValueError:
+              pass
+          result = {
+              "status": "NYC311_INCREMENTAL_ORDER_DIAGNOSTIC",
+              "rows": len(rows),
+              "lexicographic_cursor_nonincreasing_pairs": lex_inversions,
+              "timestamp_decreasing_pairs": date_inversions,
+              "same_timestamp_adjacent_pairs": same_timestamp,
+              "identical_adjacent_ids": same_id,
+              "identical_adjacent_cursor_pairs": same_pair,
+              "hex_numeric_cursor_nonincreasing_pairs": numeric_inversions,
+              "timestamp_format_counts": timestamp_formats,
+              "note": "Aggregate only. No row-level data or source identifiers retained.",
+          }
+          print(json.dumps(result, indent=2))
+          with open("nyc311_order_diagnostic.json","x",encoding="utf-8") as f:
+              json.dump(result,f,indent=2)
+          PY
+      - name: Upload aggregate diagnostic (1 day)
+        uses: actions/upload-artifact@v4
+        with:
+          name: nyc311-order-diagnostic
+          path: nyc311_order_diagnostic.json
+          retention-days: 1
