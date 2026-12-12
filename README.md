@@ -78,7 +78,7 @@ The command refuses duplicate receipts and duplicate data/configuration fingerpr
 
 ## Code reuse: what is actually shared
 
-The `ml_common/integrity.py` utility supplies a chunked SHA-256 file digest and is used by Olist's v2 training source manifest. The NYC 311 pipeline currently uses its own checksum verification; **it has not yet been migrated to the shared helper**. Both applications already use chronological evaluation and local checksums, but their outcome definitions, selection rules, temporal folds, features and serving maturity differ. We will extract more common code only after proving equivalent behaviour with tests.
+The `ml_common/integrity.py` utility supplies a chunked SHA-256 file digest and is used by both Olist's v2 training source manifest and NYC 311's training-dataset checksum validation. Dataset-specific validation remains separate; only the checksum implementation is shared. NYC 311's local inference service and Docker image retain their existing independent model-file verification. Both applications already use chronological evaluation and local checksums, but their outcome definitions, selection rules, temporal folds, features and serving maturity differ. We will extract more common code only after proving equivalent behaviour with tests.
 
 ## Run it locally
 
