@@ -1,0 +1,38 @@
+# Dataset sources, provenance and use constraints
+
+## NYC 311
+
+**Publisher:** City of New York, NYC Open Data.
+
+**Dataset:** [311 Service Requests from 2020 to Present](https://data.cityofnewyork.us/Social-Services/311-Service-Requests-from-2020-to-Present/erm2-nwe9/about_data), Socrata identifier `erm2-nwe9` (API: `https://data.cityofnewyork.us/resource/erm2-nwe9.json`).
+
+**Collection procedure in this repository:** `collect_nyc311.py` requests specific service-request fields in bounded seven-day windows, saves paginated responses with a manifest and source checksums, and excludes exact addresses, names and coordinates. The existing multiseason study includes March/September 2024, March/September 2025, and September 2026.
+
+**Important qualifications:** NYC Open Data is a changing operational source rather than an immutable historical feature store. Existing extracts are selected snapshots; we cannot independently prove all extracted fields match their values at original request creation. This project studies completed requests, not every incoming request. Do not present the development metrics as operational service reliability.
+
+**Data rights:** Attribute the City of New York and follow the source portal's current usage terms before redistribution. Source data and derived record-level datasets are not committed here.
+
+## Olist
+
+**Publisher / dataset author:** Olist.
+
+**Original source:** [Brazilian E-Commerce Public Dataset by Olist, Kaggle](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce).
+
+**Local source arrangement:** Place original source CSVs under `local_data/olist_raw`. The project joins orders to customers and aggregates order-item details to the order level. `train_olist_mlflow_v2.py` records SHA-256 fingerprints for the orders, customers and items CSVs. Dataset bytes and the local SQLite MLflow store are not committed to Git.
+
+**Important qualifications:** The archive does not carry a verified extraction/snapshot timestamp in the project's evidence. Its final `order_status` field cannot reconstruct historical in-flight statuses at past prediction cutoffs. Cart fields and the purchase-time immutability of the estimated delivery promise remain provisional. The study's target applies only to eventually delivered orders, and a late-delivery label cannot be inferred for historical cancellations/undelivered orders. The formerly examined June–August 2018 outcomes are not an untouched final test.
+
+**Data rights:** Attribute Olist and link to the original Kaggle dataset. **The exact dataset licence/version and downstream redistribution obligations have not been independently verified in this review.** Confirm the terms on the original Kaggle page before redistribution or commercial use. The absence of raw CSVs from this repository is intentional.
+
+## Reproduction record
+
+The verified local Olist v2 receipt identifies three actual-fit MLflow runs and a source/configuration fingerprint. Its raw source checksums protect against accidental dataset substitution, but **do not by themselves prove the official dataset release version or historical immutability**. The local NYC Docker smoke test separately verified the saved development model and an end-to-end prediction.
+
+For environment metadata without upgrading dependencies, record the output of:
+
+```powershell
+python --version
+python -m pip show numpy scikit-learn mlflow
+```
+
+If the current environment's versions differ from those recorded during the experiment, do not silently describe it as an exact reproduction. Do not rerun or modify the existing MLflow database solely to establish versions.
