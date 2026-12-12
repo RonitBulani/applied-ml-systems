@@ -1,0 +1,62 @@
+# Manual-only, bounded NYC 311 collector validation. No database, model training,
+# deployment, recurring schedule or publication of row-level source records.
+name: NYC 311 bounded cloud ingestion probe
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nyc311-cloud-probe
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+
+      - name: Fetch bounded demonstration sample (not training data)
+        run: |
+          python collect_nyc311.py \
+            --start 2025-09-01 --end 2025-09-02 \
+            --output local_data/cloud_probe_nyc311 \
+            --page-size 250 --max-rows 250 \
+            --pause-seconds 0 --execute
+
+      - name: Verify immutable pages and produce aggregate-only audit
+        run: |
+          python audit_collected_nyc311.py \
+            --collection local_data/cloud_probe_nyc311 \
+            --output local_data/cloud_probe_nyc311_report.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          p = Path('local_data/cloud_probe_nyc311_report.json')
+          r = json.loads(p.read_text(encoding='utf-8'))
+          assert r['status'] == 'NYC311_OFFLINE_COLLECTION_AUDIT'
+          assert 0 < r['records'] <= 250, r['records']
+          assert r['unique_request_ids'] == r['records']
+          assert r['verified_pages'] >= 1
+          assert r['prediction_time_features_verified'] is False
+          print('NYC311_CLOUD_PROBE_PASS; source rows kept on ephemeral runner')
+          PY
+
+      - name: Upload aggregate audit only (1-day retention)
+        uses: actions/upload-artifact@v4
+        with:
+          name: nyc311-cloud-probe-report
+          path: local_data/cloud_probe_nyc311_report.json
+          retention-days: 1
+          if-no-files-found: error
