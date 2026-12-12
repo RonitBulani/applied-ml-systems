@@ -1,0 +1,72 @@
+# Read-only manual probe of NYC 311 update metadata. No schedules or persisted source rows.
+name: NYC 311 update metadata probe
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Inspect bounded Socrata metadata and system fields
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json
+          from urllib.parse import urlencode
+          from urllib.request import Request, urlopen
+          from urllib.error import HTTPError
+
+          base = "https://data.cityofnewyork.us"
+          def get(path, params=None):
+              url = base + path + (("?" + urlencode(params)) if params else "")
+              request = Request(url, headers={
+                  "Accept": "application/json",
+                  "User-Agent": "AppliedMLSystems-MetadataProbe/0.1",
+              })
+              with urlopen(request, timeout=25) as response:
+                  return json.load(response)
+
+          metadata = get("/api/views/erm2-nwe9")
+          fields = {f.get("fieldName") for f in metadata.get("columns", [])}
+          report = {
+              "status": "NYC311_UPDATE_METADATA_PROBE",
+              "dataset_id": metadata.get("id"),
+              "metadata_has_data_updated_at": bool(metadata.get("rowsUpdatedAt")),
+              "data_updated_at_epoch": metadata.get("rowsUpdatedAt"),
+              "has_resolution_action_updated_date": "resolution_action_updated_date" in fields,
+              "system_updated_at_supported": False,
+              "sample_row_count": 0,
+              "system_updated_at_present_in_sample": False,
+              "notes": [
+                  "Read-only diagnostic: never downloads full dataset.",
+                  "System timestamps may reset during bulk replacement; not proof of reliable CDC.",
+                  "No source records or row identifiers are uploaded or printed.",
+              ],
+          }
+          try:
+              sample = get("/resource/erm2-nwe9.json", {
+                  "$select": "unique_key,:id,:updated_at",
+                  "$limit": "2",
+              })
+              report["system_updated_at_supported"] = True
+              report["sample_row_count"] = len(sample)
+              report["system_updated_at_present_in_sample"] = bool(sample) and all(
+                  ":updated_at" in row for row in sample
+              )
+          except HTTPError as exc:
+              report["sample_http_error_code"] = exc.code
+          with open("nyc311_update_metadata_probe.json", "x", encoding="utf-8") as out:
+              json.dump(report, out, indent=2)
+              out.write("\n")
+          print(json.dumps(report, indent=2))
+          print("NYC311_UPDATE_METADATA_PROBE_COMPLETE")
+          PY
+      - name: Upload aggregate report only (1 day)
+        uses: actions/upload-artifact@v4
+        with:
+          name: nyc311-update-metadata-report
+          path: nyc311_update_metadata_probe.json
+          retention-days: 1
+          if-no-files-found: error
