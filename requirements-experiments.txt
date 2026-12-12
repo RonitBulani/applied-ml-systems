@@ -1,0 +1,6 @@
+# Extra dependencies for retrospective experiment tracking, not for the Docker API.
+# Install in a fresh virtual environment when reproducing Olist development runs.
+# The original local MLflow database may have a different MLflow version.
+# Do not upgrade an environment owning an existing tracking DB just to use this.
+-r requirements-ci.txt
+mlflow
