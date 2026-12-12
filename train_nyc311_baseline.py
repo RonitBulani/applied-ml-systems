@@ -7,7 +7,6 @@ Requires: pip install scikit-learn
 """
 import argparse
 import csv
-import hashlib
 import json
 from collections import Counter
 from datetime import datetime
@@ -23,6 +22,8 @@ from sklearn.metrics import (average_precision_score, brier_score_loss, confusio
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder
 
+from ml_common.integrity import sha256_file
+
 FEATURES = ("complaint_type", "borough", "channel", "hour", "weekday", "month")
 COLUMNS = set(FEATURES) | {"created_date", "over_72h"}
 TRAIN_YEAR, VALID_YEAR, TEST_YEAR = 2024, 2025, 2026
@@ -31,7 +32,7 @@ TRAIN_YEAR, VALID_YEAR, TEST_YEAR = 2024, 2025, 2026
 def read_data(folder):
     file = folder / "closed_requests.csv"
     summary = json.loads((folder / "summary.json").read_text(encoding="utf-8"))
-    if hashlib.sha256(file.read_bytes()).hexdigest() != summary.get("csv_sha256"):
+    if sha256_file(file) != summary.get("csv_sha256"):
         raise ValueError("CSV checksum differs from dataset summary; refusing analysis")
     rows, labels, years = [], [], []
     with file.open(newline="", encoding="utf-8") as handle:
