@@ -29,7 +29,7 @@ jobs:
           python-version: '3.14'
 
       - name: Run incremental collector unit tests
-        run: python -m unittest tests.test_collect_nyc311_updates -q
+        run: python -m unittest discover -s tests -p 'test_collect_nyc311_updates.py' -q
 
       - name: Fetch at most 100 updated records
         run: |
