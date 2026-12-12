@@ -19,6 +19,12 @@ The project owner ran `powershell -NoProfile -ExecutionPolicy Bypass -File .\\sc
 - The smoke command runs against loopback port **18080** and cleans up its temporary container.
 - This is **user-provided local integration evidence**, not an independent reproduction in GitHub CI. The smoke test does not establish prospective or all-incoming-request model reliability.
 
+## Attribution and recruiter-facing summary update
+
+The [data-source provenance note](data_sources_and_provenance.md) now links to the official NYC Open Data record and Olist's original Kaggle listing. It documents source caveats and explicitly **does not assert a verified Olist licence**. The README has been revised to show both case studies and the reusable components immediately, with clear limitations.
+
+An optional `requirements-experiments.txt` separates experiment packages from the pinned NYC inference environment. **Exact current MLflow and scikit-learn versions installed on the project owner's Windows machine have not yet been newly confirmed in this review.** Record `python -m pip show mlflow scikit-learn numpy` before attempting an isolated reproduction. An unconstrained future install is not a deterministic recreation of the 2026 training environment.
+
 ## Limitations and ranked follow-up
 
 1. **Reproducibility instructions** — document one supported way to install experiment dependencies, including MLflow, and check its compatibility with the existing local SQLite database. Do not automatically change/upgrade an established MLflow store to recreate earlier results.
