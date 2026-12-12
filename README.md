@@ -2,7 +2,7 @@
 
 I'm building this project to work through the practical steps of taking a machine-learning problem from raw data to a usable prediction service. The first application uses New York City's 311 service-request data to study how long complaints take to close. The second application studies historical Olist e-commerce delivery delays, with explicit checks for changing data, incomplete outcomes, and evaluation leakage.
 
-The NYC 311 application runs locally through FastAPI and Docker. The Olist development pipeline and MLflow-managed fitting are implemented; **Olist does not yet have a packaged inference model or serving API**. The shared code is deliberately limited to a small file-integrity utility, not a general training framework.
+The NYC 311 application runs locally through FastAPI and Docker. The Olist development pipeline and MLflow-managed fitting are implemented; **Olist does not yet have a packaged inference model or serving API**. The shared code currently covers file-integrity checks and binary probability metrics; it is deliberately not presented as a general training framework.
 
 ## NYC 311: predicting delayed closure
 
