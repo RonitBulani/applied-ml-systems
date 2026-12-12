@@ -17,12 +17,12 @@ from sklearn.compose import ColumnTransformer
 from sklearn.dummy import DummyClassifier
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import (average_precision_score, brier_score_loss, confusion_matrix,
-                             precision_recall_fscore_support, roc_auc_score)
+from sklearn.metrics import confusion_matrix, precision_recall_fscore_support
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder
 
 from ml_common.integrity import sha256_file
+from ml_common.metrics import probability_scores
 
 FEATURES = ("complaint_type", "borough", "channel", "hour", "weekday", "month")
 COLUMNS = set(FEATURES) | {"created_date", "over_72h"}
@@ -84,11 +84,12 @@ def metrics(y, probs, threshold=0.5):
     pred = (probs >= threshold).astype(int)
     precision, recall, f1, _ = precision_recall_fscore_support(y, pred, average="binary", zero_division=0)
     tn, fp, fn, tp = (int(z) for z in confusion_matrix(y, pred, labels=[0, 1]).ravel())
+    common = probability_scores(y, probs, allow_single_class=True)
     return {
         "n": int(len(y)), "positive": int(y.sum()), "positive_rate": round(float(y.mean()), 6),
-        "average_precision_pr_auc": round(float(average_precision_score(y, probs)), 6),
-        "roc_auc": round(float(roc_auc_score(y, probs)), 6) if len(set(y)) == 2 else None,
-        "brier_score": round(float(brier_score_loss(y, probs)), 6),
+        "average_precision_pr_auc": common["average_precision"],
+        "roc_auc": common["roc_auc"],
+        "brier_score": common["brier_score"],
         "threshold": round(float(threshold), 4),
         "precision": round(float(precision), 6), "recall": round(float(recall), 6),
         "f1": round(float(f1), 6), "tp": tp, "fp": fp, "tn": tn, "fn": fn,
