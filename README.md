@@ -68,6 +68,8 @@ Read the [full Olist technical case study](docs/olist_case_study.md), [purchase-
 
 ### Reproducing Olist development training
 
+For a fresh, isolated experiment environment, see the [local reproducibility guide](docs/local_reproducibility_and_docker_smoke.md). It documents optional MLflow dependencies separately from the API environment. **Do not upgrade or rerun against your existing MLflow database just to reproduce an already logged experiment.**
+
 With the public Olist raw CSVs placed under `local_data/olist_raw` and an **existing** local `local_data/mlflow.db`, run the following **only if this exact fingerprint has not already been recorded**:
 
 ```powershell
@@ -127,6 +129,8 @@ python -m uvicorn nyc311_api:app --host 127.0.0.1 --port 8000
 Use `http://127.0.0.1:8000/docs` to inspect the API. It exposes `GET /health`, `GET /ready` and `POST /predict`. The example request returns a delayed-closure probability of approximately **0.474432** under the saved development model, above the 0.40 threshold.
 
 ### Docker
+
+To test the **actual saved model** inside a temporary local Docker container, run `powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\smoke_nyc311_docker.ps1` from the repository root. It uses port 18080, leaving the usual 8000 API and 5000 MLflow UI ports free. See the [integration verification guide](docs/local_reproducibility_and_docker_smoke.md) for prerequisites and failure handling.
 
 The Docker image contains the API code and its dependencies, **not** the dataset or model. Build it and mount a locally generated, trusted model directory read-only:
 
