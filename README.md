@@ -1,8 +1,8 @@
 # Applied ML Systems
 
-I'm building this project to work through the practical steps of taking a machine-learning problem from raw data to a usable prediction service. The first application uses New York City's 311 service-request data to study how long complaints take to close. A second application, using Olist e-commerce orders, is planned to test which parts of the workflow can genuinely be reused across different datasets.
+I'm building this project to work through the practical steps of taking a machine-learning problem from raw data to a usable prediction service. The first application uses New York City's 311 service-request data to study how long complaints take to close. The second application studies historical Olist e-commerce delivery delays, with explicit checks for changing data, incomplete outcomes, and evaluation leakage.
 
-The NYC 311 application is implemented and runs locally through FastAPI and Docker. The shared framework and Olist pipeline are **not yet implemented**.
+The NYC 311 application runs locally through FastAPI and Docker. The Olist development pipeline and MLflow-managed fitting are implemented; **Olist does not yet have a packaged inference model or serving API**. The shared code is deliberately limited to a small file-integrity utility, not a general training framework.
 
 ## NYC 311: predicting delayed closure
 
@@ -45,6 +45,40 @@ The selected model uses a **0.40** classification threshold. The saved model rep
 Complaint type explains most of the model's performance. Additional fields improved average precision only slightly, although category-level checks identified some differences within complaints such as Street Condition and Noise. I don't interpret the high overall scores as evidence that the model can reliably identify difficult cases in every service workflow.
 
 An earlier, separate experiment scored September 2026. As a result, that period is **no longer an untouched test set**. A fresh evaluation period is needed for further model development.
+
+## Olist: retrospective late-delivery risk ranking
+
+The Olist case study predicts whether an **eventually delivered order** arrived after its estimated delivery **calendar date**. Of 99,441 archival orders, 96,470 satisfy its delivered-case eligibility policy, with 6,534 late deliveries. This is not an all-purchase prediction target, and there is no verified source snapshot date.
+
+Five chronological development validation months (September and November 2017; January, March and May 2018) use a 45-day reference purchase gap and require training deliveries to complete before each validation start. **June–August 2018 was examined in an earlier experiment and is no longer untouched.**
+
+| Model | Mean development ROC-AUC | Mean average precision | Mean Brier |
+| --- | ---: | ---: | ---: |
+| Purchase time + customer state | 0.618 | 0.149 | 0.088964 |
+| Plus provisional delivery promise | 0.647 | 0.166 | 0.087969 |
+| Plus provisional cart and promise | **0.665** | **0.172** | **0.087893** |
+
+The combined model recalls approximately **23.6%** of late deliveries among the highest-risk 10% of retrospective eligible orders. Its probabilities are unstable across months; it is a **research ranking candidate, not a calibrated operational model**.
+
+A further temporal sigmoid calibration experiment **worsened** Brier score and calibration error. A maturity audit explained why: only 116 of 1,952 eventual late deliveries in the relevant preceding-month purchase cohorts had completed by the corresponding historical cutoff. We retained the negative result rather than choosing another calibrator against the same biased cohort.
+
+The Olist v2 experiment `olist-delivery-v2-actual-training` fits three models **inside MLflow runs**. This differs from the earlier Olist and NYC 311 retrospective MLflow imports. The source CSVs, historical JSON results and SQLite tracking database remain local and outside Git. There is **no Olist model-serving endpoint**.
+
+Read the [full Olist technical case study](docs/olist_case_study.md), [purchase-time feature contract](docs/olist_purchase_time_feature_contract_v1.md) and [negative calibration analysis](docs/olist_temporal_calibration_negative_result.md).
+
+### Reproducing Olist development training
+
+With the public Olist raw CSVs placed under `local_data/olist_raw` and an **existing** local `local_data/mlflow.db`, run the following **only if this exact fingerprint has not already been recorded**:
+
+```powershell
+python train_olist_mlflow_v2.py --data-dir .\\local_data\\olist_raw --tracking-db .\\local_data\\mlflow.db --receipt .\\local_data\\olist_v2_mlflow_training_receipt.json
+```
+
+The command refuses duplicate receipts and duplicate data/configuration fingerprints. New runs do not overwrite prior experiments or log raw order records.
+
+## Code reuse: what is actually shared
+
+The `ml_common/integrity.py` utility supplies a chunked SHA-256 file digest and is used by Olist's v2 training source manifest. The NYC 311 pipeline currently uses its own checksum verification; **it has not yet been migrated to the shared helper**. Both applications already use chronological evaluation and local checksums, but their outcome definitions, selection rules, temporal folds, features and serving maturity differ. We will extract more common code only after proving equivalent behaviour with tests.
 
 ## Run it locally
 
@@ -126,4 +160,4 @@ The project still uses individual scripts in the repository root. It has not yet
 
 This is a **development study of completed requests**, not an operational delay prediction system for every incoming 311 report. Open requests are excluded from training, which introduces selection bias. The API provides data as observed when extracted; not every published field is proven to have held its current value when the request was created. The historical windows are limited to two weeks in each development year, rather than full-year coverage. Scores from this study should not be used to make real service decisions.
 
-Next I plan to separate shared training, evaluation and model-management code from the NYC-specific data logic, then apply it to the **Olist Brazilian e-commerce dataset** to predict late deliveries using purchase-time features. Olist is historical data, so its own temporal and data-leakage limitations will be evaluated separately. The intention is to demonstrate reuse through two working pipelines, rather than claim a general-purpose framework before the second one exists.
+The Olist retrospective training and diagnostics are now implemented, but model saving, inference and all-purchase evaluation are not. Next work is a tested, incremental extraction of reusable integrity and evaluation helpers, better case-study navigation, and a final repository check without changing historical experimental evidence.
