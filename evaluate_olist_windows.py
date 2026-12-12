@@ -14,11 +14,11 @@ import numpy as np
 from sklearn.compose import ColumnTransformer
 from sklearn.dummy import DummyClassifier
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import average_precision_score, brier_score_loss, roc_auc_score
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder
 
 from audit_olist import classify_delivery, parse_date
+from ml_common.metrics import probability_scores
 
 VALIDATION_MONTHS = ("2017-09", "2017-11", "2018-01", "2018-03", "2018-05")
 PURCHASE_GAP_DAYS = 45
@@ -82,12 +82,11 @@ def fold_indices(cases, month, gap_days=PURCHASE_GAP_DAYS):
 
 
 def evaluate(y, predictions):
+    common = probability_scores(y, predictions)
     return {
         "orders": int(len(y)), "late": int(y.sum()),
         "late_rate": round(float(y.mean()), 6),
-        "average_precision": round(float(average_precision_score(y, predictions)), 6),
-        "roc_auc": round(float(roc_auc_score(y, predictions)), 6),
-        "brier_score": round(float(brier_score_loss(y, predictions)), 6),
+        **common,
     }
 
 
