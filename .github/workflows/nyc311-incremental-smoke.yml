@@ -1,0 +1,73 @@
+# Manual-only integration check of the development branch's NYC 311 update collector.
+# No scheduling, deployment, checkpoint promotion, or row-level artifact uploads.
+name: NYC 311 incremental live smoke test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nyc311-incremental-smoke
+  cancel-in-progress: false
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Check out development implementation
+        uses: actions/checkout@v4
+        with:
+          ref: feature/predictive-systems-v2
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+
+      - name: Run incremental collector unit tests
+        run: python -m unittest tests.test_collect_nyc311_updates -q
+
+      - name: Fetch at most 100 updated records
+        run: |
+          python collect_nyc311_updates.py \
+            --start 2026-12-11T00:00:00 \
+            --end 2026-12-12T00:00:00 \
+            --output local_data/nyc311_incremental_smoke \
+            --page-size 100 --max-rows 100 --execute
+
+      - name: Verify aggregate result, without promoting checkpoint
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          m = json.loads(Path("local_data/nyc311_incremental_smoke/manifest.json").read_text("utf-8"))
+          assert m["status"] == "NYC311_MANUAL_UPDATE_PROBE"
+          assert 0 <= m["records"] <= 100
+          assert m["records"] == m["unique_request_keys"]
+          assert m["checkpoint_promoted"] is False
+          assert (m["checkpoint_proposal"] is None) or m["exhausted"]
+          report = {
+              "status": "NYC311_INCREMENTAL_LIVE_SMOKE_PASS",
+              "records": m["records"],
+              "exhausted": m["exhausted"],
+              "capped": m["capped"],
+              "checkpoint_proposed": m["checkpoint_proposal"] is not None,
+              "checkpoint_promoted": False,
+              "page_count": len(m["pages"]),
+              "note": "This is only a bounded integration test, not guaranteed complete change capture.",
+          }
+          Path("incremental_smoke_report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+          print(json.dumps(report, indent=2))
+          PY
+
+      - name: Upload aggregate report only (1-day retention)
+        uses: actions/upload-artifact@v4
+        with:
+          name: nyc311-incremental-smoke-report
+          path: incremental_smoke_report.json
+          retention-days: 1
+          if-no-files-found: error
