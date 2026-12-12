@@ -10,10 +10,19 @@ This is a repository implementation audit, not a new model validation or a claim
 - **Dependencies:** `requirements-api.txt` pins the serving artifact's scikit-learn version to 1.7.2. `requirements-ci.txt` adds test-client HTTP dependencies. **MLflow is not installed by these files**; Olist's tracked training additionally requires an explicit local MLflow installation. The local Olist reports and tracking database are excluded from Git.
 - **Documentation:** The README describes both cases, limitations and local commands; detailed Olist methods/feature-provenance/negative calibration reports are under `docs/`. The README must not claim all-order, fully point-in-time or untouched-final-test validation for either study.
 
+## Verified local integration evidence (12 December 2026)
+
+The project owner ran `powershell -NoProfile -ExecutionPolicy Bypass -File .\\scripts\\smoke_nyc311_docker.ps1` on Windows. The provided terminal transcript confirms a Docker image build, successful `GET /health`, `GET /ready`, and real `POST /predict` using the existing trusted, read-only-mounted NYC 311 model. The script returned `NYC311_DOCKER_REAL_MODEL_SMOKE_PASS`.
+
+- Model SHA-256: `ecf88c26a442a1f288201dd6a993744da0077dd44bbbee11b480a32ed2871630`.
+- Example request predicted probability of a closure taking over 72 hours: **0.474432**, above the **0.40** development threshold.
+- The smoke command runs against loopback port **18080** and cleans up its temporary container.
+- This is **user-provided local integration evidence**, not an independent reproduction in GitHub CI. The smoke test does not establish prospective or all-incoming-request model reliability.
+
 ## Limitations and ranked follow-up
 
 1. **Reproducibility instructions** — document one supported way to install experiment dependencies, including MLflow, and check its compatibility with the existing local SQLite database. Do not automatically change/upgrade an established MLflow store to recreate earlier results.
-2. **Local inference demonstration** — provide a validated screenshot or command transcript for the existing saved NYC 311 model and API. CI currently exercises only its health/readiness path *without* a model.
+2. **CI inference coverage** — local actual-model Docker smoke succeeded with a trusted mounted artifact. CI still checks health and unavailable readiness *without* a model; this local artifact-dependent integration is not reproduced in CI.
 3. **Test quality** — the CI test count is a changing discovery result, not a fixed project property. In addition to passing unit tests, check that artifact-dependent integration paths are executed when trusted local artifacts exist.
 4. **Source and provenance** — record dataset acquisition/versioning steps and rights/attribution. Olist's checkout-time cart and estimated-date provenance is provisional, and the archived snapshot time is unknown.
 5. **Architecture** — do not advertise a generic train/serve framework. Shared metrics and checksums are working infrastructure; general pipeline/config/model lifecycle abstraction remains incomplete.
