@@ -1,5 +1,6 @@
 """Focused deterministic replay, revision and mutable-pagination experiments."""
 import sqlite3
+from contextlib import closing
 import tempfile
 import unittest
 from datetime import datetime
@@ -41,7 +42,7 @@ class OverlapReplayExperiments(unittest.TestCase):
             self.assertEqual(first["new"], 2)
             self.assertTrue(again["already_applied"])
             self.assertFalse(again["writes"])
-            with sqlite3.connect(db) as conn:
+            with closing(sqlite3.connect(db)) as conn:
                 self.assertEqual(conn.execute("SELECT count(*) FROM revisions").fetchone()[0], 2)
                 self.assertEqual(conn.execute("SELECT count(*) FROM current_requests").fetchone()[0], 2)
 
@@ -63,7 +64,7 @@ class OverlapReplayExperiments(unittest.TestCase):
             ])
             result = reconcile(replay, db, execute=True)
             self.assertEqual((result["unchanged"], result["changed"]), (1, 1))
-            with sqlite3.connect(db) as conn:
+            with closing(sqlite3.connect(db)) as conn:
                 self.assertEqual(conn.execute("SELECT count(*) FROM current_requests").fetchone()[0], 2)
                 self.assertEqual(conn.execute("SELECT count(*) FROM revisions").fetchone()[0], 3)
 
@@ -132,7 +133,7 @@ class OverlapReplayExperiments(unittest.TestCase):
             self.assertEqual((replay["new"], replay["unchanged"], replay["changed"]),
                              (1, 2, 0))
             self.assertFalse(replay["checkpoint_promoted"])
-            with sqlite3.connect(db) as conn:
+            with closing(sqlite3.connect(db)) as conn:
                 current = {r[0] for r in conn.execute(
                     "SELECT request_id FROM current_requests")}
                 revision_count = conn.execute(
@@ -149,7 +150,7 @@ class OverlapReplayExperiments(unittest.TestCase):
             repeated = reconcile(another, db, execute=True)
             self.assertEqual((repeated["new"], repeated["changed"], repeated["unchanged"]),
                              (0, 0, 3))
-            with sqlite3.connect(db) as conn:
+            with closing(sqlite3.connect(db)) as conn:
                 self.assertEqual(conn.execute(
                     "SELECT count(*) FROM revisions").fetchone()[0], 4)
 
