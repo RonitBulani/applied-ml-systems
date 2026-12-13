@@ -1,5 +1,7 @@
 # Portfolio release-candidate review — 2026-12-13
 
+> **Historical review, retained for the audit trail.** This assessment was written before the merge. PR #1 was subsequently merged into `main` (merge commit `5717bb7c`). The user confirmed that all 279 Windows tests passed and the local saved-model Docker smoke returned `NYC311_DOCKER_REAL_MODEL_SMOKE_PASS`. A Gitleaks history scan examined 128 commits and reported no leaks. GitHub Actions passed on the merge commit. Repository visibility and source-code licensing are separate publication decisions. The original pre-merge checklist below is preserved as a record of what we checked.
+
 **Scope:** GitHub repository inspection and linked development reports. This is a release **assessment**, not a publication, security certification or production-model approval. No existing experimental results are changed.
 
 ## Assessment
