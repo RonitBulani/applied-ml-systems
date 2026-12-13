@@ -77,4 +77,4 @@ The original data comes from [NYC Open Data](https://data.cityofnewyork.us/resou
 
 The September 2026 NYC data and June–August 2018 Olist data have already been examined in earlier experiments, so neither is an untouched final test set. A fresh evaluation period and better prediction-time records would be needed before moving either model towards live use.
 
-*Source-code licensing has not yet been selected for this repository.*
+The original source code is available under the [MIT licence](LICENSE). This does not change the licences of the NYC and Olist datasets or any third-party dependencies.
