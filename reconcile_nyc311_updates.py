@@ -78,7 +78,7 @@ def reconcile(collection, database, *, execute=False):
     connection = sqlite3.connect(database)
     try:
         connection.execute("PRAGMA foreign_keys=ON")
-        connection.execute("BEGIN IMMEDIATE")
+        # Create tables before opening the atomic reconciliation transaction.
         connection.executescript("""
             CREATE TABLE IF NOT EXISTS current_requests (
                 request_id TEXT PRIMARY KEY,
@@ -101,6 +101,7 @@ def reconcile(collection, database, *, execute=False):
                 end_exclusive TEXT NOT NULL
             );
         """)
+        connection.execute("BEGIN IMMEDIATE")
         manifest_sha = hashlib.sha256((collection / "manifest.json").read_bytes()).hexdigest()
         if connection.execute("SELECT 1 FROM applied_batches WHERE manifest_sha256=?", (manifest_sha,)).fetchone():
             connection.commit()
@@ -121,6 +122,10 @@ def reconcile(collection, database, *, execute=False):
             if current and current[1] == digest:
                 unchanged += 1
                 continue
+            if current and timestamp(updated) == timestamp(current[0]):
+                # A tied timestamp with different payload cannot be reliably
+                # ordered. Refuse to overwrite current state arbitrarily.
+                raise ValueError("Conflicting payload at identical update timestamp")
             connection.execute(
                 "INSERT OR IGNORE INTO revisions(request_id,payload_sha256,source_updated_at,payload_json)"
                 " VALUES (?,?,?,?)", (key, digest, updated, payload))
