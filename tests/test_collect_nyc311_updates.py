@@ -15,11 +15,16 @@ def row(i, timestamp='2026-12-10T01:00:00'):
 
 
 class UpdateProbeTests(unittest.TestCase):
-    def test_cursor_query_with_tie_breaker(self):
-        p = query(START, END, 10, ('2026-12-10T01:00:00', 'row001'))
-        self.assertIn(':id >', p['$where'])
+    def test_bounded_offset_query_with_stable_server_sort(self):
+        p = query(START, END, 10, offset=20)
+        self.assertEqual(p['$offset'], '20')
         self.assertEqual(p['$order'], ':updated_at ASC, :id ASC')
         self.assertIn(':updated_at', p['$select'])
+        self.assertNotIn(':id >', p['$where'])
+        with self.assertRaises(ValueError):
+            query(START, END, 10, ('2026-12-10T01:00:00', 'row001'))
+        with self.assertRaises(ValueError):
+            query(START, END, 10, offset=-1)
 
     def test_query_rejects_invalid_timestamp_and_inverted_range(self):
         with self.assertRaises(ValueError): query('bad', END, 10)
@@ -71,9 +76,8 @@ class UpdateProbeTests(unittest.TestCase):
     def test_successful_page_checksums_and_pagination(self):
         values = [row(1), row(2), row(3, '2026-12-10T03:00:00')]
         def getter(p):
-            after = 'row002' if ':id >' in p['$where'] else ''
-            subset = [x for x in values if x[':id'] > after]
-            return subset[:int(p['$limit'])]
+            offset = int(p['$offset'])
+            return values[offset:offset+int(p['$limit'])]
         with tempfile.TemporaryDirectory() as temp:
             result = run(START, END, Path(temp)/'data', max_rows=10, page_size=2, getter=getter)
             self.assertEqual(result['records'], 3)
