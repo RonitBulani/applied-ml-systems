@@ -1,12 +1,12 @@
-# Olist model-readiness gate: decision before further model development
+# Olist: what the ranking results support
 
-**Status:** Methodology and evidence review; no model retrained, no new test scored, no operational approval.
+This document records why I kept Olist as a retrospective late-delivery ranking study. The review uses existing development results; it does not describe a new training run or an operational approval.
 
 ## Decision
 
-Retain **Olist as a retrospective, delivered-order risk-ranking research case study**. The next milestone is a *business-utility and feasibility gate*, not another calibration algorithm or an API.
+The results are useful for comparing which historical delivered orders would have ranked highest for attention. I retained the **promise-based model as a provisional research candidate**, rather than developing an API or applying another calibration method to the same data.
 
-The hypothetical operational decision is: **at checkout, which 5% or 10% of orders would merit additional attention because of a risk of delivery after the promised calendar date?** An alert is useful only if (1) the affected order is in a population for which the outcome can be meaningfully defined, (2) the alert-time features really exist, and (3) an intervention has some plausible benefit and cost. The public archive does not establish these conditions for live deployment.
+The practical question behind the study is which 5% or 10% of orders might deserve extra attention at checkout. That would only make sense if the information used by the model existed at checkout, the outcome could be established for all relevant orders, and some useful action could follow an alert. The historical archive cannot verify all three conditions.
 
 ## Existing development evidence
 
@@ -19,9 +19,9 @@ The hypothetical operational decision is: **at checkout, which 5% or 10% of orde
 
 See [technical case study](olist_case_study.md), [feature availability contract](olist_purchase_time_feature_contract_v1.md), and [calibration negative result](olist_temporal_calibration_negative_result.md).
 
-## Three explicit gates
+## Three questions before moving further
 
-### Gate A — Operational usefulness (evaluate development evidence first)
+### 1. Would an alert be useful?
 
 Use the already implemented `evaluate_olist_alert_budgets.py` evidence before running more fits:
 
@@ -32,7 +32,7 @@ Use the already implemented `evaluate_olist_alert_budgets.py` evidence before ru
 
 **Pass:** A clear, reproducible use-case-specific ranking gain across development months, with assumptions and failures stated. **Not a pass:** A single high ROC-AUC, average fold metric, or arbitrarily tuned alert threshold.
 
-### Gate B — Prediction-time feasibility and outcome maturity
+### 2. Could the model use genuinely available checkout information?
 
 The conservative feature set is purchase timestamp plus provisional customer state. Cart totals, seller assignment and archived promised date are plausible checkout fields but **not independently verified as unchanged from checkout**. The promised delivery date is described in source documentation as given to the customer at purchase, but that does not verify its immutable history in this archive.
 
@@ -40,20 +40,20 @@ The current target is late delivery *conditional on eventual delivery*. It does 
 
 **Pass:** A traceable decision-time feature contract and suitable as-of outcome evidence, or an explicit restriction to an offline retrospective research question. **Not a pass:** Treating final status and retrospective columns as a live snapshot.
 
-### Gate C — Independent generalisation before model changes
+### 3. Would the results hold on new data?
 
 The five development folds have already informed feature choice and diagnostics. A recalibrator, boosted model or retraining candidate must be checked against a genuinely independent later cohort with mature outcomes and no prior use for selection. No such untouched cohort is established in the currently reviewed public Olist archive.
 
 **Pass:** Later uncontaminated evaluation evidence, stable business utility and acceptable calibration if using probabilities to make decisions. **Not a pass:** Retuning against the same folds and describing the resulting increase as final performance.
 
-## Portfolio engineering decision
+## Engineering decision
 
-Avoid building an Olist API or automated retraining service until Gate B is supported. Preserve the actual-fit MLflow history, data fingerprint and negative calibration result; don't rerun an existing fingerprint merely to add another experiment. For this repository, a clear *research-only ranking report with an explicit no-deploy decision* is preferable to a misleading production facade.
+I have not packaged an Olist API or automatic retraining service. The existing MLflow runs, data fingerprints and negative calibration result are more useful at this stage than another model trained on the same development folds. The next meaningful improvement would depend on stronger checkout-time data and independent evaluation.
 
-**Next concrete action:** Review the existing `olist_alert_budget_report.json` (if present locally) for monthly top-5% and top-10% performance across the constant, conservative and provisional models. That uses existing evidence and does not require more model fitting. If the report is unavailable, use the existing script once to generate it locally, to a new output path. Then decide whether ranking usefulness merits further feature work or whether the case study should be closed with an honest limitation.
+The alert-budget results below have already been reviewed. They help answer the ranking question without fitting new models.
 
 
-## Alert-budget evidence reviewed (five development months)
+## What the alert-budget comparison showed
 
 The local report `olist_alert_budget_evaluation.json` (source values from `evaluate_olist_alert_budgets.py`) provides *unweighted* five-fold mean metrics for a fixed **top-10%** review capacity:
 
@@ -78,4 +78,4 @@ The combined model's additional recall versus promise-only is **0.005652** (0.56
 
 These monthly percentages vary substantially partly because the late-delivery prevalence changes (4.39%, 12.40%, 5.70%, 18.96%, 6.56%). Compare within-month lift and recall as well as precision; avoid portraying the mean as stable live performance. The constant-rate comparator has fully tied scores and therefore no meaningful risk ranking at a fixed capacity. Probability calibration remains inadequate for operational thresholds; the negative calibration result is preserved.
 
-**Model-readiness decision:** The exploratory promise-only model is the parsimonious research candidate for *ranking*, pending checkout-time provenance. Retain the combined model as an exploratory upper-reference. Do not save, deploy, recalibrate or select a production model from these already examined folds. Address outcome population, feature provenance and genuinely fresh validation first.
+**Current conclusion:** The promise-only model offers most of the measured improvement with fewer unverified inputs, so it remains the simpler research candidate for ranking. The cart-plus-promise variant is a useful comparison, not a production selection. Before any live use, I would need a clearer account of checkout-time fields, the full order population and new validation data.
