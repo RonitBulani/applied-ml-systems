@@ -29,8 +29,29 @@ class UpdateProbeTests(unittest.TestCase):
         with self.assertRaises(ValueError): cursor_of({':updated_at': START})
 
     def test_validate_drift_and_out_of_bounds(self):
-        with self.assertRaises(ValueError): validate([row(2), row(1)])
+        # Opaque IDs may not sort in Python's lexicographic order.
+        self.assertEqual(validate([row(2), row(1)]), ('2026-12-10T01:00:00', 'row001'))
+        with self.assertRaises(ValueError): validate([row(2, '2026-12-10T02:00:00'), row(1)])
         with self.assertRaises(ValueError): validate([row(1, END)], start=START, end=END)
+
+    def test_same_timestamp_opaque_id_order_and_duplicate_rejection(self):
+        same_time = '2026-12-10T01:00:00'
+        a = {**row(1), ':id': 'z2'}
+        b = {**row(2), ':id': 'a10'}
+        self.assertEqual(validate([a, b]), (same_time, 'a10'))
+        with self.assertRaises(ValueError):
+            validate([a, b, a])
+        with self.assertRaises(ValueError):
+            validate([a], last=(same_time, 'z2'))
+
+    def test_duplicate_cursor_across_pages_rejected(self):
+        a = row(1)
+        b = row(2)
+        calls = iter([[a], [b], [a]])
+        with tempfile.TemporaryDirectory() as temp:
+            with self.assertRaises(ValueError):
+                run(START, END, Path(temp)/'data', page_size=1, max_rows=5,
+                    getter=lambda _: next(calls))
 
     def test_empty_complete_proposes_but_does_not_promote(self):
         with tempfile.TemporaryDirectory() as temp:
