@@ -1,10 +1,10 @@
-# NYC 311: development monitoring decision record
+# NYC 311: why I kept the model unchanged
 
-**Decision:** INVESTIGATE. **Scope:** 2025 development validation only; no automated retraining, recalibration, deployment, or new 2026 evaluation.
+**Decision: INVESTIGATE.** The 2025 development results showed a reliability problem in one complaint category. I kept the model and its evaluation results unchanged rather than recalibrating against the same observations. This is a development monitoring decision, not approval to deploy the model.
 
-## Evidence and provenance
+## What prompted the review
 
-The evidence was produced locally using the same prepared dataset fingerprint:
+All three analyses use the same prepared dataset, identified by SHA-256 fingerprint:
 `09974a5a7897c234a1ed764a8580453f52c9d08a7a5a78a488839e23ae28cba6`.
 
 - `evaluate_nyc311_seasonal_reliability.py` fits the existing request-time model using March/September 2024 and evaluates March/September 2025 without changing its fixed 0.40 threshold. Validation ROC-AUC was 0.945659 (March) and 0.949552 (September); average precision was 0.812150 and 0.810054. ECE increased from 0.014215 to 0.018838. These are development estimates, not an untouched test.
@@ -17,11 +17,11 @@ The evidence was produced locally using the same prepared dataset fingerprint:
 | 500 | 27 | +0.001356 | +0.007243 |
 | 1000 | 12 | -0.002834 | +0.011434 |
 
-The decomposition applies to *signed mean prediction bias*, **not** to ECE. Category composition and within-category change are not causal mechanisms inferred by this calculation.
+This separates changes in the mix of complaint types from changes within those types. It describes *signed average prediction bias*, not ECE, and it does not establish why the changes happened.
 
-## Specific subgroup alert
+## The Elevator finding
 
-The predeclared illustrative monitoring rule flags a subgroup with at least 100 high-risk cases when the mean predicted risk exceeds the **upper Wilson 95% bound** of the observed high-risk rate by at least 10 percentage points.
+I used a fixed illustrative monitoring rule: a subgroup must contain at least 100 high-risk requests, and its average predicted risk must exceed the **upper Wilson 95% bound** of the observed rate by at least 10 percentage points. Elevator requests met this rule in both development periods.
 
 | Elevator, predicted risk >= 90% | March 2025 | September 2025 |
 |---|---:|---:|
@@ -32,17 +32,17 @@ The predeclared illustrative monitoring rule flags a subgroup with at least 100 
 | Predicted minus observed | +31.933 pp | +45.955 pp |
 | Predicted minus upper Wilson bound | +27.548 pp | +40.916 pp |
 
-Wilson intervals describe binomial observation uncertainty conditional on these selected cases, **not** model-fitting uncertainty, correlated temporal outcomes, or source-selection bias. The analysis reconstructs positive counts from rounded aggregate rates.
+The Wilson intervals describe uncertainty in the observed rate for these selected cases. They do not cover uncertainty in model fitting, dependence between observations or selection bias. Positive counts were reconstructed from rounded aggregate rates.
 
 `decide_nyc311_model_action.py` returned **INVESTIGATE** with two `HIGH_RISK_OVERPREDICTION` triggers for Elevator. `automatic_retraining_authorised=false`; `deployment_or_promotion_authorised=false`. Its monitoring thresholds are illustrative policy, not calibrated to operational costs.
 
-## Decision and next milestone
+## Why I did not retrain
 
-Do **not** retune a calibrator or threshold against the same 2025 development observations and label that an independent improvement. Preserve the finding, the unchanged model and the underlying local JSON reports. Because the September 2026 dataset was examined in an earlier experiment, it is not an untouched test.
+Changing the threshold or calibrator using the same 2025 observations might improve those particular scores without showing that the change generalises. I therefore retained the original model and local results. September 2026 was examined in an earlier experiment, so it cannot serve as an untouched test period either.
 
-For a credible model-change decision, first specify prediction-time features and label-maturity rules; obtain a genuinely fresh evaluation window and an appropriate comparator; measure subgroup reliability alongside overall ranking, calibration and operational utility. Retaining historical snapshots may be necessary to distinguish request-time attributes and maturity from retrospective final states.
+Before changing the model, I would first establish which features were genuinely available at request creation and how outcomes mature. A fresh validation period could then compare the existing and proposed models on overall ranking, calibration, subgroup reliability and practical usefulness. Historical snapshots may be needed to separate request-time values from later updates.
 
-For this portfolio, the present demonstration is an **evidence-gated monitoring decision**, not a production monitoring service. Further development should prioritise reproducible end-to-end demonstration and the separate Olist case study rather than proliferating calibration experiments.
+For now, the monitoring script records and explains an investigation decision. It does not operate as a live monitoring service or trigger automated retraining.
 
 ## Reproduction (local data only)
 
