@@ -1,5 +1,6 @@
 import json
 import sqlite3
+from contextlib import closing
 import tempfile
 import unittest
 from pathlib import Path
@@ -47,7 +48,7 @@ class ReconciliationTests(unittest.TestCase):
             later = collect(base, "later", [record("1", "In Progress", "2026-12-10T02:00:00")])
             two = reconcile(later, db, execute=True)
             self.assertEqual((two["new"], two["changed"]), (0, 1))
-            with sqlite3.connect(db) as con:
+            with closing(sqlite3.connect(db)) as con:
                 self.assertEqual(con.execute("SELECT COUNT(*) FROM revisions").fetchone()[0], 2)
                 current = con.execute("SELECT payload_json FROM current_requests WHERE request_id='1'").fetchone()[0]
                 self.assertEqual(json.loads(current)["status"], "In Progress")
@@ -61,7 +62,7 @@ class ReconciliationTests(unittest.TestCase):
             result = reconcile(folder, base / "db.sqlite", execute=True)
             self.assertTrue(result["capped"])
             self.assertFalse(result["checkpoint_promoted"])
-            with sqlite3.connect(base / "db.sqlite") as con:
+            with closing(sqlite3.connect(base / "db.sqlite")) as con:
                 self.assertEqual(con.execute("SELECT COUNT(*) FROM applied_batches").fetchone()[0], 1)
 
     def test_tampered_page_rejected_before_database_write(self):
@@ -84,7 +85,7 @@ class ReconciliationTests(unittest.TestCase):
             reconcile(recent, db, execute=True)
             result = reconcile(old, db, execute=True)
             self.assertEqual(result["stale"], 1)
-            with sqlite3.connect(db) as con:
+            with closing(sqlite3.connect(db)) as con:
                 current = con.execute("SELECT payload_json FROM current_requests").fetchone()[0]
                 self.assertEqual(json.loads(current)["status"], "Closed")
 
@@ -97,7 +98,7 @@ class ReconciliationTests(unittest.TestCase):
             reconcile(first, db, execute=True)
             with self.assertRaisesRegex(ValueError, "Conflicting payload"):
                 reconcile(conflicting, db, execute=True)
-            with sqlite3.connect(db) as con:
+            with closing(sqlite3.connect(db)) as con:
                 self.assertEqual(con.execute("SELECT COUNT(*) FROM revisions").fetchone()[0], 1)
                 self.assertEqual(con.execute("SELECT COUNT(*) FROM applied_batches").fetchone()[0], 1)
 
@@ -117,7 +118,7 @@ class ReconciliationTests(unittest.TestCase):
                                bootstrap_checkpoint=True, accept_offset_risk=True)
             self.assertTrue(result["checkpoint_promoted"])
             self.assertEqual(result["checkpoint_value"], END)
-            with sqlite3.connect(db) as con:
+            with closing(sqlite3.connect(db)) as con:
                 checkpoint = con.execute(
                     "SELECT end_exclusive FROM update_checkpoint").fetchone()[0]
                 self.assertEqual(checkpoint, END)
@@ -168,7 +169,7 @@ class ReconciliationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "outside manifest interval"):
                 reconcile(shifted, db, execute=True, advance_checkpoint=True,
                           accept_offset_risk=True)
-            with sqlite3.connect(db) as con:
+            with closing(sqlite3.connect(db)) as con:
                 self.assertEqual(con.execute(
                     "SELECT end_exclusive FROM update_checkpoint").fetchone()[0], END)
 
