@@ -101,6 +101,77 @@ class ReconciliationTests(unittest.TestCase):
                 self.assertEqual(con.execute("SELECT COUNT(*) FROM revisions").fetchone()[0], 1)
                 self.assertEqual(con.execute("SELECT COUNT(*) FROM applied_batches").fetchone()[0], 1)
 
+    def test_guarded_bootstrap_and_contiguous_checkpoint(self):
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            db = base / "checkpoints.sqlite"
+            first = collect(base, "first", [record("1")])
+            with self.assertRaisesRegex(ValueError, "acknowledgement"):
+                reconcile(first, db, execute=True, advance_checkpoint=True,
+                          bootstrap_checkpoint=True)
+            self.assertFalse(db.exists())
+            with self.assertRaisesRegex(ValueError, "First checkpoint"):
+                reconcile(first, db, execute=True, advance_checkpoint=True,
+                          accept_offset_risk=True)
+            result = reconcile(first, db, execute=True, advance_checkpoint=True,
+                               bootstrap_checkpoint=True, accept_offset_risk=True)
+            self.assertTrue(result["checkpoint_promoted"])
+            self.assertEqual(result["checkpoint_value"], END)
+            with sqlite3.connect(db) as con:
+                checkpoint = con.execute(
+                    "SELECT end_exclusive FROM update_checkpoint").fetchone()[0]
+                self.assertEqual(checkpoint, END)
+
+    def test_capped_run_cannot_advance_checkpoint(self):
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            folder = base / "capped"
+            run(START, END, folder, max_rows=1, page_size=1,
+                getter=lambda p: [record("1")])
+            db = base / "checkpoints.sqlite"
+            with self.assertRaisesRegex(ValueError, "incomplete or capped"):
+                reconcile(folder, db, execute=True, advance_checkpoint=True,
+                          bootstrap_checkpoint=True, accept_offset_risk=True)
+            self.assertFalse(db.exists())
+
+    def test_replayed_batch_can_promote_if_previously_applied(self):
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            db = base / "checkpoints.sqlite"
+            first = collect(base, "first", [record("1")])
+            reconcile(first, db, execute=True)
+            result = reconcile(first, db, execute=True, advance_checkpoint=True,
+                               bootstrap_checkpoint=True, accept_offset_risk=True)
+            self.assertTrue(result["already_applied"])
+            self.assertTrue(result["checkpoint_promoted"])
+            self.assertEqual(result["new"], 0)
+
+    def test_no_gap_or_regression_in_checkpoint(self):
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            db = base / "checkpoints.sqlite"
+            first = collect(base, "first", [record("1")])
+            reconcile(first, db, execute=True, advance_checkpoint=True,
+                      bootstrap_checkpoint=True, accept_offset_risk=True)
+            with self.assertRaisesRegex(ValueError, "strictly forwards"):
+                reconcile(first, db, execute=True, advance_checkpoint=True,
+                          accept_offset_risk=True)
+            shifted = collect(base, "shifted", [record("2")])
+            manifest = shifted / "manifest.json"
+            obj = json.loads(manifest.read_text())
+            obj["start_inclusive"] = "2026-12-12T00:00:00"
+            obj["end_exclusive"] = "2026-12-13T00:00:00"
+            obj["checkpoint_proposal"] = obj["end_exclusive"]
+            manifest.write_text(json.dumps(obj))
+            # The record is now outside the altered interval; integrity
+            # validation rejects it before checkpoint continuity is checked.
+            with self.assertRaisesRegex(ValueError, "outside manifest interval"):
+                reconcile(shifted, db, execute=True, advance_checkpoint=True,
+                          accept_offset_risk=True)
+            with sqlite3.connect(db) as con:
+                self.assertEqual(con.execute(
+                    "SELECT end_exclusive FROM update_checkpoint").fetchone()[0], END)
+
 
 if __name__ == "__main__":
     unittest.main()
