@@ -6,6 +6,7 @@ reduces missed-update risk; it does not guarantee CDC under mutable pagination.
 import argparse
 import json
 import sqlite3
+from contextlib import closing
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -28,7 +29,7 @@ def plan(database, *, end, overlap_hours=48, max_window_hours=168):
     db = Path(database)
     if not db.is_file():
         raise FileNotFoundError("Checkpoint database unavailable; bootstrap must be explicit")
-    with sqlite3.connect(f"file:{db.as_posix()}?mode=ro", uri=True) as con:
+    with closing(sqlite3.connect(f"file:{db.as_posix()}?mode=ro", uri=True)) as con:
         row = con.execute(
             "SELECT end_exclusive FROM update_checkpoint WHERE stream='nyc311_updates'"
         ).fetchone()
