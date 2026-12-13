@@ -37,7 +37,7 @@ Prerequisites:
 From repo root:
 
 ```powershell
-git pull --ff-only origin feature/predictive-systems-v2
+git pull --ff-only origin main
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\smoke_nyc311_docker.ps1
 ```
 
