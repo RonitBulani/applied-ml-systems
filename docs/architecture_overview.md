@@ -1,61 +1,66 @@
-# Architecture overview — Applied ML Systems
+# How Applied ML Systems is put together
 
-This repository contains **two intentionally different applied-ML lifecycles**. They share a narrow layer of utilities but not a production platform.
+The two case studies follow a similar path from source data to evaluation, but they do not have the same outcome. NYC 311 has a saved model and a local prediction API. Olist remains a retrospective ranking study because the historical dataset cannot establish all the conditions needed for checkout-time use.
 
-## At a glance
+## The two workflows
 
 ```text
-NYC 311 public API                           Olist historical CSVs (local)
-        |                                               |
-Bounded collection + checksum manifests        Raw-data and join audits
-        |                                               |
-Completed-case table / 72h label               Delivered-only late-date label
-        |                                               |
-2024 train / 2025 development validation       Five chronological development folds
-        |                                               |
-Logistic baseline comparison                   Logistic variant/feature comparison
-        |                                               |
-Saved development model                         Actual-fit MLflow experiments
-        |                                               |
-FastAPI + local Docker smoke                    Alert-budget ranking analysis
-        |                                               |
-Subgroup calibration diagnostics               Failed calibration/maturity audit
-        |                                               |
-Evidence-gated INVESTIGATE                     Research-only promise candidate
-        |                                               |
-        +------- Aggregate-only walkthrough ------------+
-                     no new model fitting
+NYC 311 public API                              Olist historical CSVs
+       |                                                 |
+Collect selected fields                         Audit orders, customers and items
+       |                                                 |
+Check manifests and file hashes                 Build delivered-order dataset
+       |                                                 |
+Build completed-case labels                     Define calendar-date lateness
+       |                                                 |
+Train on 2024 / validate on 2025                Compare five chronological folds
+       |                                                 |
+Compare logistic models                         Compare purchase-time features
+       |                                                 |
+Save selected development model                 Track fitted models in MLflow
+       |                                                 |
+Run local FastAPI / Docker                       Evaluate top-5% / top-10% alerts
+       |                                                 |
+Check subgroup calibration                      Investigate failed recalibration
+       |                                                 |
+Decision: INVESTIGATE                            Decision: research candidate
+       |                                                 |
+       +------------- Evidence walkthrough ---------------+
+                  reads existing aggregate reports
 ```
 
-## NYC 311 path
+## NYC 311: from the API to a local model
 
-1. **Ingest:** `collect_nyc311.py` stores bounded, filtered 311 API pages with manifests and SHA-256 checksums. `audit_collected_nyc311.py` checks the collection. The source can change during pagination; this is not a transactional snapshot.
-2. **Labels / features:** `build_nyc311_training.py` retains completed requests with valid closure timestamps and derives the 72-hour target. `train_nyc311_baseline.py` and `train_nyc311_multiseason.py` compare constant and logistic baselines with creation-time calendar fields, complaint type, borough and channel.
-3. **Model artifact / local inference:** `save_nyc311_model.py` packages the chosen development model. `predict_nyc311.py` validates its checksum and inputs. `nyc311_api.py` provides local `/health`, `/ready` and `/predict`. `Dockerfile` packages code and dependencies **without embedding data or the saved model**.
-4. **Reliability:** `evaluate_nyc311_seasonal_reliability.py`, `diagnose_nyc311_conditional_calibration.py` and `review_nyc311_calibration_robustness.py` examine the 2025 development periods. `decide_nyc311_model_action.py` emits an investigative decision, never an automatic retraining instruction.
-5. **Optional manual probes:** `collect_nyc311_updates.py`, `reconcile_nyc311_updates.py` and `plan_nyc311_update_window.py` demonstrate bounded update reconciliation with explicit checkpoint safeguards. They **do not guarantee change-data capture** under a mutable source.
+I start by collecting selected fields from NYC Open Data with `collect_nyc311.py`. The collector saves paginated JSONL files and a manifest; `audit_collected_nyc311.py` checks counts and SHA-256 hashes. The collection can be resumed, but the public API is mutable, so these checks do not create a historical snapshot.
 
-**Boundary:** This is a local integration demonstration trained on retrospective completed cases, not an all-incoming-request service. Published complaint type, borough and channel histories are not proven to be immutable at request creation.
+`build_nyc311_training.py` then filters for requests with confirmed closure information and builds a label for closures taking more than 72 hours. The training scripts compare a constant-rate baseline, complaint-type logistic regression and a model with additional request fields. The current multiseason experiment trains on March and September 2024 and uses March and September 2025 for development validation.
 
-## Olist path
+`save_nyc311_model.py` packages the selected classifier with its input contract and checksum. `predict_nyc311.py` loads and verifies it, while `nyc311_api.py` exposes `/health`, `/ready` and `/predict`. Docker contains the API code and dependencies; the saved model is mounted locally rather than bundled into the image.
 
-1. **Inputs:** Local, uncommitted Olist orders, customers and item CSVs; `audit_olist.py` checks validity. Aggregations are order-level to avoid duplicated targets.
-2. **Label:** Actual customer delivery *calendar date* later than the estimated date, among eventually delivered orders with valid timestamps. Non-delivered orders are excluded, not called on time.
-3. **Chronological comparisons:** `evaluate_olist_windows.py` and `compare_olist_promise_features.py` use five development months and a historical training-maturity cutoff. Promise and cart inputs remain **provisional checkout proxies**.
-4. **Tracking / decisions:** `train_olist_mlflow_v2.py` fits selected experiments inside MLflow runs; `evaluate_olist_alert_budgets.py` compares top-5% and top-10% targeting. `evaluate_olist_temporal_calibration.py` and maturity audits explain a negative recalibration result.
-5. **Boundary:** Olist has **no packaged inference service or operationally calibrated risk model**. The analysis ranks retrospectively delivered orders only; an unknown source snapshot cutoff prevents an all-order operational claim.
+High overall validation scores prompted a closer look at reliability. The seasonal and complaint-type diagnostics identified substantial overprediction for high-risk Elevator requests. `decide_nyc311_model_action.py` consequently records an **INVESTIGATE** decision without automatically changing the model.
 
-## Shared pieces and validation
+There is also a separate manual update experiment using `collect_nyc311_updates.py`, `reconcile_nyc311_updates.py` and `plan_nyc311_update_window.py`. It tests revision history, replay and checkpoint rules. Overlapping windows reduce some missed-update risk, but they cannot guarantee complete change capture from a mutable API.
 
-- `ml_common/integrity.py` — chunked file SHA-256 checksums.
-- `ml_common/metrics.py` — probability evaluation helpers.
-- `tests/` — synthetic fixtures, feature/label guards, mocked API and reconciliation tests.
-- `.github/workflows/tests.yml` — unit tests and Docker build; CI's container check intentionally sees readiness unavailable **without** a mounted saved model.
-- `scripts/smoke_nyc311_docker.ps1` — **separate** real-model local smoke check.
-- `portfolio_evidence_walkthrough.py` — combines five existing aggregate reports into a checked JSON receipt, without accessing raw data, retraining, scoring test periods or changing MLflow.
+## Olist: from historical orders to ranking evidence
 
-## What to inspect next
+The Olist work begins with local orders, customers and order-item CSVs. Audits check the source and joins before generating one record per eligible order. An order is labelled late when its actual customer delivery **calendar date** is after the estimated date. Orders that were never delivered are outside this target; they are not automatically treated as on time.
 
-For an interviewer, follow the [README](../README.md) → [portfolio walkthrough](portfolio_evidence_walkthrough.md) → [NYC reliability decision](nyc311_monitoring_decision_record.md) / [Olist model-readiness decision](olist_model_readiness_gate.md). Detailed scripts and commands remain in the [technical reference](technical_reference.md).
+The development comparison uses five chronological validation months. Training outcomes must have been observed before each validation period, and the reference setup includes a 45-day gap. Models start with purchase timing and customer location, then examine the extra signal in the promised delivery date and cart fields. Those additional fields are plausible checkout inputs, but their historical values have not been independently verified as immutable.
 
-**Evaluation caveat:** NYC September 2026 and Olist June–August 2018 were examined in prior experiments, so neither is an untouched test set. All reported performance must be described as development evidence. Feature-time provenance and full-population label maturity remain open questions.
+`train_olist_mlflow_v2.py` fits the chosen comparisons inside MLflow runs. `evaluate_olist_alert_budgets.py` asks a more practical ranking question: how many late deliveries appear in the highest-risk 5% or 10% of eligible orders? The promise-based model improves this retrospective ranking, while adding cart fields makes only a small further difference.
+
+A separate calibration experiment made probability estimates worse. The maturity audit found that many eventual late deliveries had not finished by the historical calibration cutoff, making the calibration sample unrepresentative. The current decision is to keep Olist as a **research ranking study**, not to package an inference API.
+
+## Shared code, tests and reproducibility
+
+The projects share just two small utilities: `ml_common/integrity.py` for file checksums and `ml_common/metrics.py` for classification probability metrics. Their labels, features, validation rules and model lifecycles remain separate.
+
+The `tests/` directory covers data and feature contracts, synthetic evaluation examples, model input validation, API behaviour and update reconciliation. GitHub Actions runs the unit tests and builds the Docker image, but its container check does not include a trained model. The separate `scripts/smoke_nyc311_docker.ps1` script loads a trusted local model and checks a real prediction.
+
+Finally, `portfolio_evidence_walkthrough.py` reads previously generated aggregate JSON reports and writes a checked summary of both studies. It does not train new models or score new data. See the [walkthrough instructions](portfolio_evidence_walkthrough.md), [detailed technical reference](technical_reference.md) and [repository overview](../README.md).
+
+## Where the evidence stops
+
+NYC's historical dataset contains completed cases, and the original values of some published request fields are not independently verified at creation time. Olist's archive has a similar feature-history problem and excludes non-delivered orders from the current outcome. In addition, NYC September 2026 and Olist June–August 2018 were inspected in earlier experiments and cannot be presented as untouched final test periods.
+
+Those limitations explain why the two projects end with different engineering decisions, even though both have reproducible development results.
