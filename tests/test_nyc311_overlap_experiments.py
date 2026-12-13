@@ -93,6 +93,66 @@ class OverlapReplayExperiments(unittest.TestCase):
             self.assertEqual(saved, ["A", "B", "D"])
             self.assertNotIn("C", saved)
 
+    def test_overlapping_replay_recovers_record_skipped_by_mutating_offset_pages(self):
+        """A bounded overlap repairs a missed row after the source stabilises.
+
+        This is a deterministic counterexample/recovery experiment, not proof
+        that a finite overlap always captures all real-world source changes.
+        """
+        source_before = [record("A"), record("B"), record("C"), record("D")]
+        source_after = [record("B"), record("C"), record("D")]
+
+        def mutating_api(params):
+            offset, limit = int(params["$offset"]), int(params["$limit"])
+            rows = source_before if offset == 0 else source_after
+            return rows[offset:offset + limit]
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            db = root / "state.sqlite"
+            first_dir = root / "unstable"
+            first_manifest = run(START, END, first_dir, page_size=2,
+                                 max_rows=10, getter=mutating_api)
+            self.assertEqual(first_manifest["records"], 3)
+            self.assertTrue(first_manifest["exhausted"])
+
+            # Model the previous (explicit, risk-acknowledged) operational
+            # watermark. No unseen rows can be deduplicated into existence.
+            initial = reconcile(first_dir, db, execute=True,
+                                advance_checkpoint=True,
+                                bootstrap_checkpoint=True,
+                                accept_offset_risk=True)
+            self.assertEqual(initial["new"], 3)
+            window = plan(db, end="2026-12-11T12:00:00",
+                          overlap_hours=24, max_window_hours=48)
+            self.assertEqual(window["start_inclusive"], START)
+
+            replay_dir = collect(root, "stable_replay", source_after)
+            replay = reconcile(replay_dir, db, execute=True)
+            self.assertEqual((replay["new"], replay["unchanged"], replay["changed"]),
+                             (1, 2, 0))
+            self.assertFalse(replay["checkpoint_promoted"])
+            with sqlite3.connect(db) as conn:
+                current = {r[0] for r in conn.execute(
+                    "SELECT request_id FROM current_requests")}
+                revision_count = conn.execute(
+                    "SELECT count(*) FROM revisions").fetchone()[0]
+                watermark = conn.execute(
+                    "SELECT end_exclusive FROM update_checkpoint").fetchone()[0]
+            self.assertEqual(current, {"A", "B", "C", "D"})
+            self.assertEqual(revision_count, 4)
+            self.assertEqual(watermark, END)
+
+            # A second stable replay remains idempotent, even if its immutable
+            # manifest differs from the first replay (a new collection).
+            another = collect(root, "stable_replay_again", source_after)
+            repeated = reconcile(another, db, execute=True)
+            self.assertEqual((repeated["new"], repeated["changed"], repeated["unchanged"]),
+                             (0, 0, 3))
+            with sqlite3.connect(db) as conn:
+                self.assertEqual(conn.execute(
+                    "SELECT count(*) FROM revisions").fetchone()[0], 4)
+
     def test_overlap_planner_refuses_missing_or_excessive_window(self):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
