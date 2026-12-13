@@ -1,6 +1,7 @@
 import json
 import sqlite3
 from contextlib import closing
+from contextlib import closing
 import tempfile
 import unittest
 from pathlib import Path
