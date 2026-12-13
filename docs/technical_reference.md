@@ -1,4 +1,6 @@
-# Applied ML Systems
+# Technical reference: Applied ML Systems
+
+This document retains the detailed methods and command-line instructions from the original README. For the shorter project overview, start with the [main README](../README.md).
 
 Two applied machine-learning case studies, built to examine the full path from raw data to reproducible evaluation—and to separate working engineering components from research-only results.
 
@@ -10,9 +12,9 @@ Two applied machine-learning case studies, built to examine the full path from r
 
 ## Portfolio walkthrough: two case studies, different readiness levels
 
-Start with the [read-only, reproducible evidence walkthrough](docs/portfolio_evidence_walkthrough.md). It combines already-generated NYC 311 and Olist evaluation reports into a checked local receipt; it does not retrain or rescore models. Review the [cross-dataset prediction-time and maturity gates](docs/prediction_time_and_maturity_gates.md), [NYC monitoring decision](docs/nyc311_monitoring_decision_record.md), and [Olist ranking readiness](docs/olist_model_readiness_gate.md) for the decisions and remaining limitations.
+Start with the [read-only, reproducible evidence walkthrough](portfolio_evidence_walkthrough.md). It combines already-generated NYC 311 and Olist evaluation reports into a checked local receipt; it does not retrain or rescore models. Review the [cross-dataset prediction-time and maturity gates](prediction_time_and_maturity_gates.md), [NYC monitoring decision](nyc311_monitoring_decision_record.md), and [Olist ranking readiness](olist_model_readiness_gate.md) for the decisions and remaining limitations.
 
-**Release status:** The repository is still private, and the development branch has not been reconciled with `main`. See the [portfolio release-candidate review](docs/portfolio_release_candidate_review.md) before sharing externally.
+**Repository status:** The development work was merged into `main` through pull request #1. The repository remains private until a separate publication decision. The [release review](portfolio_release_candidate_review.md) records what was checked before merging.
 
 ## NYC 311: predicting delayed closure
 
@@ -74,11 +76,11 @@ A further temporal sigmoid calibration experiment **worsened** Brier score and c
 
 The Olist v2 experiment `olist-delivery-v2-actual-training` fits three models **inside MLflow runs**. This differs from the earlier Olist and NYC 311 retrospective MLflow imports. The source CSVs, historical JSON results and SQLite tracking database remain local and outside Git. There is **no Olist model-serving endpoint**.
 
-Read the [full Olist technical case study](docs/olist_case_study.md), [purchase-time feature contract](docs/olist_purchase_time_feature_contract_v1.md) and [negative calibration analysis](docs/olist_temporal_calibration_negative_result.md). Original dataset links, attribution and unresolved licence/provenance requirements are documented in [data sources and provenance](docs/data_sources_and_provenance.md).
+Read the [full Olist technical case study](olist_case_study.md), [purchase-time feature contract](olist_purchase_time_feature_contract_v1.md) and [negative calibration analysis](olist_temporal_calibration_negative_result.md). Original dataset links, attribution and unresolved licence/provenance requirements are documented in [data sources and provenance](data_sources_and_provenance.md).
 
 ### Reproducing Olist development training
 
-For a fresh, isolated experiment environment, see the [local reproducibility guide](docs/local_reproducibility_and_docker_smoke.md). It documents optional MLflow dependencies separately from the API environment. **Do not upgrade or rerun against your existing MLflow database just to reproduce an already logged experiment.**
+For a fresh, isolated experiment environment, see the [local reproducibility guide](local_reproducibility_and_docker_smoke.md). It documents optional MLflow dependencies separately from the API environment. **Do not upgrade or rerun against your existing MLflow database just to reproduce an already logged experiment.**
 
 With the public Olist raw CSVs placed under `local_data/olist_raw` and an **existing** local `local_data/mlflow.db`, run the following **only if this exact fingerprint has not already been recorded**:
 
@@ -140,7 +142,7 @@ Use `http://127.0.0.1:8000/docs` to inspect the API. It exposes `GET /health`, `
 
 ### Docker
 
-To test the **actual saved model** inside a temporary local Docker container, run `powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\smoke_nyc311_docker.ps1` from the repository root. It uses port 18080, leaving the usual 8000 API and 5000 MLflow UI ports free. See the [integration verification guide](docs/local_reproducibility_and_docker_smoke.md) for prerequisites and failure handling.
+To test the **actual saved model** inside a temporary local Docker container, run `powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\smoke_nyc311_docker.ps1` from the repository root. It uses port 18080, leaving the usual 8000 API and 5000 MLflow UI ports free. See the [integration verification guide](local_reproducibility_and_docker_smoke.md) for prerequisites and failure handling.
 
 The Docker image contains the API code and its dependencies, **not** the dataset or model. Build it and mount a locally generated, trusted model directory read-only:
 
