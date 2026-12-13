@@ -1,10 +1,8 @@
-# Reproducing the two-case-study portfolio evidence walkthrough
+# Portfolio evidence walkthrough
 
-This walkthrough brings together **existing, local aggregate reports** into one
-validated receipt. It does **not** retrain, download data, interact with MLflow,
-run the NYC API, score any new observations, or certify either model for production.
+The two studies have different evaluation results and different levels of readiness. I added this script to bring their existing local reports into one checked summary, so it is easier to review the evidence together. It reads aggregate JSON files; it does not download data, fit or score models, call the API, or change MLflow records.
 
-## What is actually demonstrated
+## What the reports cover
 
 | | NYC 311 | Olist |
 | --- | --- | --- |
@@ -14,16 +12,14 @@ run the NYC API, score any new observations, or certify either model for product
 | Decision | Investigate high-risk Elevator overconfidence; do not automatically retrain or deploy | Promise-only provisional ranking candidate; do not deploy a probability model |
 | Unresolved | Mutable complaint category/borough/channel values, completed-case selection, as-of event history | Checkout field history, all-order outcomes and unknown archive cutoff |
 
-The script checks status, common NYC dataset fingerprint, non-deployment decisions,
-fixed Olist validation months, and alert-budget counts. It extracts a compact JSON
-summary from *prior evaluations* rather than presenting new empirical evidence.
+Before writing the summary, the script checks report types, the shared NYC data fingerprint, the recorded decisions, Olist's fixed validation months and alert-budget counts. Its output summarises work already completed; it is not a new evaluation.
 
 ## Windows PowerShell example
 
-From the repository root on branch `feature/predictive-systems-v2`:
+From the repository root on `main`:
 
 ```powershell
-git pull --ff-only origin feature/predictive-systems-v2
+git pull --ff-only origin main
 python -m unittest discover -s tests -v
 
 python portfolio_evidence_walkthrough.py `
@@ -35,28 +31,14 @@ python portfolio_evidence_walkthrough.py `
   --output local_data/portfolio_evidence_walkthrough.json
 ```
 
-Use the actual local Olist report filename if yours differs, e.g.
-`local_data/olist_alert_budget_report.json`. The output must not already exist;
-the script refuses overwrites. **Do not regenerate MLflow runs or raw datasets
-to complete this walkthrough.**
+If your Olist report uses another filename, change the `--olist` argument accordingly. Choose an unused output path: the script does not overwrite an existing report. There is no need to rerun training or MLflow experiments.
 
-The local output contains `APPLIED_ML_SYSTEMS_DEVELOPMENT_WALKTHROUGH` and
-`reproduced_from_existing_reports_only=true`. Nothing is automatically
-committed or uploaded; raw data and local reports are excluded from Git.
+A successful output contains `APPLIED_ML_SYSTEMS_DEVELOPMENT_WALKTHROUGH` and `reproduced_from_existing_reports_only=true`. The JSON stays local; no raw data or results are committed automatically.
 
-## Evidence boundaries and presentation
+## How to interpret the receipt
 
 Read [NYC 311 monitoring decision](nyc311_monitoring_decision_record.md),
 [Olist model-readiness review](olist_model_readiness_gate.md), and
 [prediction-time and outcome-maturity gates](prediction_time_and_maturity_gates.md).
 
-The September 2026 NYC cohort and June–August 2018 Olist cohort were already
-examined. Neither may be advertised as an independent untouched test set.
-NYC's local API demonstrates integration with a saved model, not a
-prospectively validated all-incoming-request service. Olist has no deployed
-inference endpoint. A reproducible development report and green CI do not
-resolve unknown historical data provenance, selection bias or model calibration.
-
-The next high-value effort is documenting these two tracks clearly in the
-repository landing page, verifying the local walkthrough once, and choosing
-only model improvements supported by new trustworthy evidence.
+The NYC September 2026 and Olist June–August 2018 periods were examined in earlier experiments, so they are not untouched test sets. NYC's Docker demo confirms that the saved model can handle a local prediction request, but it does not establish performance on every incoming request. Olist has no inference service. The receipt makes the development evidence easier to inspect; it cannot resolve historical feature availability, outcome selection or calibration issues.
