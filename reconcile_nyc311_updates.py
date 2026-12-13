@@ -1,7 +1,8 @@
 """Reconcile verified NYC 311 update-probe pages into a local SQLite revision store.
 
-Manual-only. Does NOT promote watermarks or claim complete CDC. All changes in
-a single SQLite transaction; rerunning an unchanged batch is idempotent.
+Manual-only. Watermark advancement requires explicit opt-ins, verified uncapped
+batch, continuity and a transaction. This is NOT guaranteed CDC: source offset
+pagination has no transactional snapshot. Replaying a batch is idempotent.
 """
 import argparse
 import hashlib
@@ -66,9 +67,19 @@ def _load_verified(directory):
     return manifest, rows
 
 
-def reconcile(collection, database, *, execute=False):
+def reconcile(collection, database, *, execute=False, advance_checkpoint=False,
+              bootstrap_checkpoint=False, accept_offset_risk=False):
     collection, database = Path(collection), Path(database)
     manifest, rows = _load_verified(collection)  # validate before opening database
+    if bootstrap_checkpoint and not advance_checkpoint:
+        raise ValueError("Bootstrap is only valid with checkpoint advancement")
+    if advance_checkpoint:
+        if not execute:
+            raise ValueError("Advancing a checkpoint requires --execute")
+        if not accept_offset_risk:
+            raise ValueError("Explicit acknowledgement of offset-pagination risk required")
+        if not manifest["exhausted"] or manifest["capped"]:
+            raise ValueError("Cannot advance checkpoint from incomplete or capped collection")
     info = {"status": "NYC311_SQLITE_RECONCILIATION", "records": len(rows),
             "capped": manifest["capped"], "checkpoint_promoted": False,
             "database": str(database)}
@@ -100,15 +111,35 @@ def reconcile(collection, database, *, execute=False):
                 start_inclusive TEXT NOT NULL,
                 end_exclusive TEXT NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS update_checkpoint (
+                stream TEXT PRIMARY KEY CHECK (stream = 'nyc311_updates'),
+                end_exclusive TEXT NOT NULL,
+                manifest_sha256 TEXT NOT NULL
+            );
         """)
         connection.execute("BEGIN IMMEDIATE")
         manifest_sha = hashlib.sha256((collection / "manifest.json").read_bytes()).hexdigest()
-        if connection.execute("SELECT 1 FROM applied_batches WHERE manifest_sha256=?", (manifest_sha,)).fetchone():
+        existing = connection.execute(
+            "SELECT end_exclusive FROM update_checkpoint WHERE stream='nyc311_updates'"
+        ).fetchone()
+        if advance_checkpoint:
+            if existing is None and not bootstrap_checkpoint:
+                raise ValueError("First checkpoint requires explicit --bootstrap-checkpoint")
+            if existing is not None:
+                previous_end = timestamp(existing[0])
+                if timestamp(manifest["start_inclusive"]) > previous_end:
+                    raise ValueError("Checkpoint would skip an update interval")
+                if timestamp(manifest["end_exclusive"]) <= previous_end:
+                    raise ValueError("Checkpoint must move strictly forwards")
+        already_applied = connection.execute(
+            "SELECT 1 FROM applied_batches WHERE manifest_sha256=?", (manifest_sha,)
+        ).fetchone() is not None
+        if already_applied and not advance_checkpoint:
             connection.commit()
             return {**info, "already_applied": True, "new": 0, "changed": 0,
                     "unchanged": len(rows), "stale": 0, "writes": False}
         new = changed = unchanged = stale = 0
-        for item in rows:
+        for item in ([] if already_applied else rows):
             key = item["unique_key"]
             payload = json_bytes(item).decode("utf-8").rstrip("\n")
             digest = _digest(item)
@@ -139,14 +170,26 @@ def reconcile(collection, database, *, execute=False):
                 changed += 1
             else:
                 new += 1
-        connection.execute(
-            "INSERT INTO applied_batches VALUES (?,?,?,?,?)",
-            (manifest_sha, len(rows), int(manifest["capped"]),
-             manifest["start_inclusive"], manifest["end_exclusive"]))
+        if not already_applied:
+            connection.execute(
+                "INSERT INTO applied_batches VALUES (?,?,?,?,?)",
+                (manifest_sha, len(rows), int(manifest["capped"]),
+                 manifest["start_inclusive"], manifest["end_exclusive"]))
+        if advance_checkpoint:
+            connection.execute(
+                "INSERT INTO update_checkpoint(stream,end_exclusive,manifest_sha256) "
+                "VALUES ('nyc311_updates',?,?) "
+                "ON CONFLICT(stream) DO UPDATE SET "
+                "end_exclusive=excluded.end_exclusive,manifest_sha256=excluded.manifest_sha256",
+                (manifest["end_exclusive"], manifest_sha))
         connection.commit()
-        return {**info, "already_applied": False, "new": new,
-                "changed": changed, "unchanged": unchanged,
-                "stale": stale, "writes": True}
+        return {**info, "already_applied": already_applied, "new": new,
+                "changed": changed, "unchanged": len(rows) if already_applied else unchanged,
+                "stale": stale, "writes": True,
+                "checkpoint_promoted": advance_checkpoint,
+                "checkpoint_value": manifest["end_exclusive"] if advance_checkpoint else
+                    (existing[0] if existing else None),
+                "checkpoint_note": "Operational watermark only; offset pagination is not snapshot-consistent."}
     except Exception:
         connection.rollback()
         raise
@@ -159,8 +202,18 @@ def main():
     parser.add_argument("--collection", type=Path, required=True)
     parser.add_argument("--database", type=Path, default=Path("local_data/nyc311_updates.sqlite"))
     parser.add_argument("--execute", action="store_true")
+    parser.add_argument("--advance-checkpoint", action="store_true",
+                        help="Explicitly record verified interval end as operational watermark")
+    parser.add_argument("--bootstrap-checkpoint", action="store_true",
+                        help="Explicitly authorise creation of first watermark")
+    parser.add_argument("--accept-offset-pagination-risk", action="store_true",
+                        help="Acknowledge missed changes remain possible during API pagination")
     args = parser.parse_args()
-    print(json.dumps(reconcile(args.collection, args.database, execute=args.execute), indent=2))
+    print(json.dumps(reconcile(
+        args.collection, args.database, execute=args.execute,
+        advance_checkpoint=args.advance_checkpoint,
+        bootstrap_checkpoint=args.bootstrap_checkpoint,
+        accept_offset_risk=args.accept_offset_pagination_risk), indent=2))
 
 
 if __name__ == "__main__":
