@@ -51,3 +51,31 @@ The five development folds have already informed feature choice and diagnostics.
 Avoid building an Olist API or automated retraining service until Gate B is supported. Preserve the actual-fit MLflow history, data fingerprint and negative calibration result; don't rerun an existing fingerprint merely to add another experiment. For this repository, a clear *research-only ranking report with an explicit no-deploy decision* is preferable to a misleading production facade.
 
 **Next concrete action:** Review the existing `olist_alert_budget_report.json` (if present locally) for monthly top-5% and top-10% performance across the constant, conservative and provisional models. That uses existing evidence and does not require more model fitting. If the report is unavailable, use the existing script once to generate it locally, to a new output path. Then decide whether ranking usefulness merits further feature work or whether the case study should be closed with an honest limitation.
+
+
+## Alert-budget evidence reviewed (five development months)
+
+The local report `olist_alert_budget_evaluation.json` (source values from `evaluate_olist_alert_budgets.py`) provides *unweighted* five-fold mean metrics for a fixed **top-10%** review capacity:
+
+| Model | Precision | Recall | Lift versus monthly late prevalence |
+| --- | ---: | ---: | ---: |
+| Purchase-time/location logistic | 0.156252 | 0.169907 | 1.698565 |
+| + provisional checkout promise | 0.207768 | 0.230340 | 2.302732 |
+| + provisional cart | 0.169547 | 0.186105 | 1.860499 |
+| + provisional cart and promise | 0.211105 | 0.235992 | 2.359252 |
+
+The combined model's additional recall versus promise-only is **0.005652** (0.565 percentage points); precision improves **0.003337** (0.334 percentage points). This small improvement does not justify approving more unverified features for operational use. The promise-only model improves top-10% recall over the conservative location model in **all five development folds**, but that observation is still development evidence, not an independent test.
+
+**By-month top-10% precision (location / promise-only / cart+promise):**
+
+| Development month | Eligible orders | Late cases | Location | Promise | Cart + promise |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 2017-09 | 4,150 | 182 | 0.113253 | 0.137349 | 0.144578 |
+| 2017-11 | 7,288 | 904 | 0.156379 | 0.182442 | 0.193416 |
+| 2018-01 | 7,069 | 403 | 0.090523 | 0.107496 | 0.111740 |
+| 2018-03 | 7,003 | 1,328 | 0.336662 | 0.430813 | 0.426534 |
+| 2018-05 | 6,749 | 443 | 0.084444 | 0.180741 | 0.179259 |
+
+These monthly percentages vary substantially partly because the late-delivery prevalence changes (4.39%, 12.40%, 5.70%, 18.96%, 6.56%). Compare within-month lift and recall as well as precision; avoid portraying the mean as stable live performance. The constant-rate comparator has fully tied scores and therefore no meaningful risk ranking at a fixed capacity. Probability calibration remains inadequate for operational thresholds; the negative calibration result is preserved.
+
+**Model-readiness decision:** The exploratory promise-only model is the parsimonious research candidate for *ranking*, pending checkout-time provenance. Retain the combined model as an exploratory upper-reference. Do not save, deploy, recalibrate or select a production model from these already examined folds. Address outcome population, feature provenance and genuinely fresh validation first.
