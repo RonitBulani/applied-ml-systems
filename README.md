@@ -8,6 +8,12 @@ Two applied machine-learning case studies, built to examine the full path from r
 
 **Scope:** NYC 311 inference is a local development demonstration, not a production service or an all-incoming-request model. Olist has no packaged inference model or API, and its probabilities are not deployment-ready.
 
+## Portfolio walkthrough: two case studies, different readiness levels
+
+Start with the [read-only, reproducible evidence walkthrough](docs/portfolio_evidence_walkthrough.md). It combines already-generated NYC 311 and Olist evaluation reports into a checked local receipt; it does not retrain or rescore models. Review the [cross-dataset prediction-time and maturity gates](docs/prediction_time_and_maturity_gates.md), [NYC monitoring decision](docs/nyc311_monitoring_decision_record.md), and [Olist ranking readiness](docs/olist_model_readiness_gate.md) for the decisions and remaining limitations.
+
+**Release status:** The repository is still private, and the development branch has not been reconciled with `main`. See the [portfolio release-candidate review](docs/portfolio_release_candidate_review.md) before sharing externally.
+
 ## NYC 311: predicting delayed closure
 
 The first experiment predicts whether a **completed** 311 request took more than 72 hours to close. I chose 72 hours as an analytical threshold; it is **not an official NYC service-level agreement**.

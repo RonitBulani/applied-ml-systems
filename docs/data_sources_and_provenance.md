@@ -22,7 +22,7 @@
 
 **Important qualifications:** The archive does not carry a verified extraction/snapshot timestamp in the project's evidence. Its final `order_status` field cannot reconstruct historical in-flight statuses at past prediction cutoffs. Cart fields and the purchase-time immutability of the estimated delivery promise remain provisional. The study's target applies only to eventually delivered orders, and a late-delivery label cannot be inferred for historical cancellations/undelivered orders. The formerly examined June–August 2018 outcomes are not an untouched final test.
 
-**Data rights:** Attribute Olist and link to the original Kaggle dataset. **The exact dataset licence/version and downstream redistribution obligations have not been independently verified in this review.** Confirm the terms on the original Kaggle page before redistribution or commercial use. The absence of raw CSVs from this repository is intentional.
+**Data rights (source listing checked 2026-12-13):** The [original Olist Kaggle dataset](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce) currently lists **Creative Commons Attribution–NonCommercial–ShareAlike 4.0 International (CC BY-NC-SA 4.0)**. Attribute Olist and link to the source and [licence terms](https://creativecommons.org/licenses/by-nc-sa/4.0/). Reuse of the *dataset* must respect the non-commercial and share-alike terms; this is not a licence granted to this repository's original source code. The exact downloaded dataset version and the downstream treatment of modified datasets have not been independently verified. Do not bundle raw CSVs with a public release; the absence of raw CSVs from Git is intentional.
 
 ## Reproduction record
 
