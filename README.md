@@ -1,58 +1,80 @@
 # Applied ML Systems
 
-**Two end-to-end applied ML case studies — one locally served classifier, one retrospective business-risk ranking study.** This repository demonstrates data validation, chronological evaluation, experiment tracking, model reliability diagnostics, and evidence-based decisions about when **not** to deploy.
+I built two machine-learning case studies to work through the steps between collecting data and deciding whether a model is useful. They cover different problems, but both involve the same questions: can I trust the data, does the model perform consistently over time, and what would need to change before using it in practice?
 
-| | NYC 311 — closure delay | Olist — delivery lateness |
+- **NYC 311** looks at whether completed service requests took more than 72 hours to close. It includes a saved classifier and a working local prediction API.
+- **Olist** looks at late deliveries in historical e-commerce orders. It focuses on ranking orders for review, tracking experiments and checking whether the available data could support a real checkout-time decision.
+
+Both studies include chronological evaluation, data checks and tests. They also document results that were less encouraging, rather than just the best model scores.
+
+## The two case studies
+
+| | NYC 311 | Olist |
 | --- | --- | --- |
-| **Question** | For a retrospectively completed service request, did closure take over 72 hours? | For a retrospectively delivered order, did delivery occur after the promised calendar date? |
-| **Approach** | Logistic regression and simpler baselines; 2024 training, 2025 development validation | Logistic regression variants; five chronological development validation months |
-| **Selected evidence** | **ROC-AUC 0.948**, average precision **0.812** on 2025 development data | Promise-only research candidate: **ROC-AUC 0.647**, top-10% alert precision **20.8%** (five-fold unweighted means) |
-| **Engineering** | Manifest/checksum-validated collection, saved model, local FastAPI + Docker, monitoring decision | Audited order-level features, maturity-aware folds, MLflow actual-fit experiments, fixed alert-budget evaluation |
-| **Decision** | **INVESTIGATE** marked subgroup overconfidence; do not auto-retrain | Useful retrospective risk ranking; no deployment-ready probability model |
+| **Prediction task** | Closure taking more than 72 hours, among completed requests | Delivery after the estimated date, among eventually delivered orders |
+| **Development evaluation** | Trained on March/September 2024; validated on March/September 2025 | Five historical validation months from September 2017 to May 2018 |
+| **Key result** | ROC-AUC **0.948**; average precision **0.812** | Promise-based model: mean ROC-AUC **0.647**; **20.8%** precision when reviewing the highest-risk 10% |
+| **What I built** | API collection and checksums, training, saved model, FastAPI, Docker, calibration diagnostics | Data and feature audits, chronological comparisons, MLflow experiments, alert-budget evaluation |
+| **Current position** | Working local inference demo; investigate subgroup overconfidence | Promising retrospective ranking result; not ready for live use |
 
-**Readiness matters:** Neither result is an independent prospective deployment evaluation. NYC's completed-case sample excludes still-open requests; Olist includes only eventually delivered orders. Historical feature values are not fully verifiable as available at prediction time. The 72-hour NYC threshold is **analytical, not an official SLA**. See [prediction-time and outcome-maturity gates](docs/prediction_time_and_maturity_gates.md).
+These are development results, not independent prospective evaluations. The NYC study excludes open requests, while Olist covers orders that were eventually delivered. Neither dataset provides a complete, verified history of every feature as it stood at prediction time. The 72-hour NYC threshold is my analytical choice, not an official service-level agreement.
 
-## Architecture and reproducibility
+## What I found
 
-The [architecture overview](docs/architecture_overview.md) explains the data-to-evidence paths, where the two studies share code, and why only NYC has a local inference service.
+### NYC 311: good overall scores can hide a reliability problem
 
-- **Start here:** [read-only portfolio evidence walkthrough](docs/portfolio_evidence_walkthrough.md), which combines existing local results into a validated decision receipt without retraining or rescore.
-- **NYC reliability:** [monitoring decision record](docs/nyc311_monitoring_decision_record.md) — Elevator high-risk overprediction in March and September 2025 triggered **INVESTIGATE**, not an automatic model change.
-- **Olist usefulness:** [model-readiness and alert-budget comparison](docs/olist_model_readiness_gate.md) — delivery-promise information accounts for most of the measured ranking improvement; cart features provide a small additional gain.
-- **Full implementation instructions:** [technical reference](docs/technical_reference.md), [local reproducibility / Docker smoke guide](docs/local_reproducibility_and_docker_smoke.md), and [data provenance](docs/data_sources_and_provenance.md).
+The selected logistic regression model performed well on the 2025 development data. Complaint type accounted for most of its predictive strength, with borough, submission channel and creation-time fields providing a smaller improvement.
 
-### Run the automated checks
+The calibration checks revealed a problem that the overall ROC-AUC did not show. Among Elevator requests assigned at least 90% risk, the model's mean prediction exceeded the observed rate of delayed closure by **31.9 percentage points** in March 2025 and **46.0 points** in September 2025.
 
-From the project root with Python installed:
+Rather than automatically adjusting the model using those same observations, I kept the original results and added a monitoring decision that returns **INVESTIGATE**. The [monitoring decision record](docs/nyc311_monitoring_decision_record.md) explains the evidence and what further validation would be needed.
+
+The saved model runs locally through FastAPI and Docker. It demonstrates the inference pipeline, but the completed-request training data would not justify using it to make decisions about every incoming service request.
+
+### Olist: ranking improved, but calibration and data history remain open
+
+The initial model used purchase timing and customer location. Adding the estimated delivery promise improved mean precision at a fixed top-10% review capacity from **15.6% to 20.8%** across five development folds. Adding provisional cart features raised it to **21.1%**, a relatively small further gain.
+
+I kept the simpler promise-based version as the research candidate because the extra cart features offered little improvement and their checkout-time availability is not independently verified in the archive.
+
+A separate sigmoid calibration experiment made the probability estimates worse. The maturity audit showed that many late deliveries had not yet completed by the historical calibration cutoff. That result is part of the case study, not something I have hidden or tuned away. See the [Olist readiness review](docs/olist_model_readiness_gate.md) and [calibration analysis](docs/olist_temporal_calibration_negative_result.md).
+
+Olist does not have a packaged inference API. The historical archive is sufficient for this retrospective comparison, but not for claiming an operational checkout model.
+
+## How the repository is organised
+
+The [architecture overview](docs/architecture_overview.md) follows both datasets from collection and validation through to evaluation and the final decisions. The studies share small checksum and probability-metric helpers in `ml_common/`; the models and their evaluation rules remain separate.
+
+For a closer look:
+
+- [Portfolio evidence walkthrough](docs/portfolio_evidence_walkthrough.md) — combines existing local evaluation reports without retraining.
+- [Technical reference and full commands](docs/technical_reference.md) — data preparation, training, model saving, inference and Docker.
+- [Local reproducibility guide](docs/local_reproducibility_and_docker_smoke.md) — environments and saved-model smoke test.
+- [Data sources and provenance](docs/data_sources_and_provenance.md) — source attribution, licensing and the limits of the historical data.
+
+### Run the tests
+
+From the repository root:
 
 ```powershell
 python -m pip install -r requirements-ci.txt
 python -m unittest discover -s tests -v
 ```
 
-GitHub Actions runs the unit tests and builds the NYC API Docker image. A **separate local smoke script** checks actual model loading and `POST /predict` using a trusted saved model that is **not bundled with the repository**:
+GitHub Actions runs the unit tests and builds the Docker image. To test a **real model prediction** in Docker, you also need Docker Desktop and a trusted local model saved at `local_data/nyc311_dev_model_v1`:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\smoke_nyc311_docker.ps1
 ```
 
-To replay the **aggregate-only** cross-project evidence walkthrough, use the [command sequence and local report requirements in the walkthrough guide](docs/portfolio_evidence_walkthrough.md). The repository intentionally excludes raw datasets, MLflow databases, generated reports and model binaries.
+The repository does not include the trained model, raw datasets, generated reports or the local MLflow database. The [evidence walkthrough](docs/portfolio_evidence_walkthrough.md) explains how to use the existing local JSON reports if you have them.
 
-## What the evaluation uncovered
+## Tools and data
 
-**NYC 311:** Overall ranking is strong, but complaint type drives most of the performance. Reliability is uneven: for Elevator cases scored at least 90% risk, mean predictions exceeded observed delayed-closure frequency by about **31.9** and **46.0 percentage points** in the two 2025 development periods. The evidence-gated monitoring script flagged this and refused automated retraining/deployment.
+**Python, pandas, NumPy, scikit-learn, FastAPI, Docker, SQLite, MLflow and GitHub Actions.** Optional experiments use additional libraries; their dependencies are kept separate from the local API.
 
-**Olist:** At the fixed top-10% review budget, the conservative time/location model achieved mean precision **15.6%**, versus **20.8%** with the provisional checkout promise. Adding provisional cart features increased it to **21.1%**, a small extra improvement. A separate sigmoid calibration attempt worsened scores; that negative result remains documented. The promise-based variant is a **research ranking candidate**, not an operational predictor.
+The original data comes from [NYC Open Data](https://data.cityofnewyork.us/resource/erm2-nwe9.json) and the [Olist Brazilian E-Commerce dataset](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce). Olist's source listing uses **CC BY-NC-SA 4.0**; its data files are not redistributed here. See the [provenance notes](docs/data_sources_and_provenance.md) for details.
 
-The earlier NYC September 2026 and Olist June–August 2018 periods **have already been examined**, so they are not untouched test sets for new model selection.
+The September 2026 NYC data and June–August 2018 Olist data have already been examined in earlier experiments, so neither is an untouched final test set. A fresh evaluation period and better prediction-time records would be needed before moving either model towards live use.
 
-## Tech stack
-
-Python · pandas / NumPy · scikit-learn · FastAPI · Docker · MLflow · SQLite · GitHub Actions. Optional Olist experimental comparisons use additional libraries; the core Docker API remains separate from experiment-tracking dependencies. The `ml_common/` module currently shares only checksum and probability-metric helpers — this is **not** a unified multi-dataset ML framework.
-
-## Data and usage
-
-- [NYC Open Data: 311 service requests](https://data.cityofnewyork.us/resource/erm2-nwe9.json) — selected fields only; no names or exact addresses collected for these workflows.
-- [Olist Brazilian E-Commerce Public Dataset](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce) — source listing states **CC BY-NC-SA 4.0**; data files are not redistributed here.
-
-See [source attribution and redistribution notes](docs/data_sources_and_provenance.md). No source-code licence has yet been chosen for this repository. **The existence of working development software does not imply permission to use the models for real service or customer decisions.**
+*Source-code licensing has not yet been selected for this repository.*
