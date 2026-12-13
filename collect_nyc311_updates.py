@@ -61,12 +61,22 @@ def validate(records, last=None, start=None, end=None):
     if not isinstance(records, list):
         raise ValueError("Expected array of rows")
     previous = last
+    seen_cursors = set()
     for rec in records:
         if not isinstance(rec, dict):
             raise ValueError("Non-object API row")
         cursor = cursor_of(rec)
-        if previous is not None and cursor <= previous:
-            raise ValueError("Nonincreasing update cursor; API drift or duplicate")
+        # Socrata system :id is an opaque identifier, not a Python-sortable key.
+        # The API defines its ordering. Only enforce chronological ordering and
+        # reject repeated cursors; do not compare :id strings lexicographically.
+        if previous is not None:
+            if timestamp(cursor[0]) < timestamp(previous[0]):
+                raise ValueError("Decreasing update timestamp")
+            if cursor == previous:
+                raise ValueError("Repeated update cursor")
+        if cursor in seen_cursors:
+            raise ValueError("Duplicate cursor within API page")
+        seen_cursors.add(cursor)
         if start is not None and not (timestamp(start) <= timestamp(cursor[0]) < timestamp(end)):
             raise ValueError("Row outside update interval")
         previous = cursor
@@ -89,6 +99,7 @@ def run(start, end, output, *, page_size=250, max_rows=250, getter=fetch):
     count = 0
     pages = []
     observed = set()
+    observed_cursors = set()
     exhausted = False
     while count < max_rows:
         limit = min(page_size, max_rows - count)
@@ -100,6 +111,10 @@ def run(start, end, output, *, page_size=250, max_rows=250, getter=fetch):
             exhausted = True
             break
         for record in data:
+            position = cursor_of(record)
+            if position in observed_cursors:
+                raise ValueError("Repeated update cursor across pages")
+            observed_cursors.add(position)
             key = record.get("unique_key")
             if not isinstance(key, str) or not key:
                 raise ValueError("Missing request key")
