@@ -31,22 +31,22 @@ def timestamp(value):
     return dt
 
 
-def query(start, end, limit, cursor=None):
+def query(start, end, limit, cursor=None, offset=0):
     if timestamp(start) >= timestamp(end):
         raise ValueError("Start must precede end")
     if not 1 <= limit <= 1000:
         raise ValueError("Page size outside 1..1000")
     where = ":updated_at >= " + safe_literal(start) + " AND :updated_at < " + safe_literal(end)
+    # Socrata :id is opaque and its collation may not match Python strings.
+    # For small bounded diagnostics, offset pagination preserves API order.
+    # It is NOT snapshot-consistent if rows change while paging.
     if cursor is not None:
-        ts, rowid = cursor
-        timestamp(ts)
-        if not isinstance(rowid, str) or not rowid:
-            raise ValueError("Invalid row ID cursor")
-        where += (" AND (:updated_at > " + safe_literal(ts)
-                  + " OR (:updated_at = " + safe_literal(ts)
-                  + " AND :id > " + safe_literal(rowid) + "))")
+        raise ValueError("Opaque :id keyset pagination is unsupported")
+    if not isinstance(offset, int) or offset < 0 or offset > 5000:
+        raise ValueError("Invalid bounded page offset")
     return {"$select": ",".join(SYSTEM_FIELDS + FIELDS), "$where": where,
-            "$order": ":updated_at ASC, :id ASC", "$limit": str(limit)}
+            "$order": ":updated_at ASC, :id ASC", "$limit": str(limit),
+            "$offset": str(offset)}
 
 
 def cursor_of(record):
@@ -103,7 +103,7 @@ def run(start, end, output, *, page_size=250, max_rows=250, getter=fetch):
     exhausted = False
     while count < max_rows:
         limit = min(page_size, max_rows - count)
-        data = getter(query(start, end, limit, last))
+        data = getter(query(start, end, limit, offset=count))
         if len(data) > limit:
             raise ValueError("Response exceeded requested page size")
         new_last = validate(data, last, start, end)
@@ -151,6 +151,7 @@ def run(start, end, output, *, page_size=250, max_rows=250, getter=fetch):
         "checkpoint_promoted": False,
         "limitations": [
             "Prototype only: :updated_at may reset during source bulk replacement.",
+            "Offset pagination may miss/duplicate rows if source updates during the run.",
             "No transactionally consistent API snapshot or missed-update guarantee.",
             "Checkpoint is a candidate only; must be durably reconciled before use.",
             "No historical version comparison or persistent storage integration.",
