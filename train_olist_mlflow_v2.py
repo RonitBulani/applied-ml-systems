@@ -14,6 +14,7 @@ from pathlib import Path
 import numpy as np
 import sklearn
 
+from olist_provenance import capture, digest
 from ml_common.integrity import sha256_file
 from compare_olist_promise_features import load_cases, make_model
 from evaluate_olist_alert_budgets import calibration, top_budget
@@ -89,6 +90,8 @@ def train_and_record(data_dir, tracking_db, receipt_path, experiment=EXPERIMENT)
         raise ValueError(f"Existing MLflow database not found: {tracking_db}")
     manifest = source_manifest(data_dir)
     fingerprint = configuration_fingerprint(manifest)
+    provenance = capture()
+    provenance["data_manifest_sha256"] = digest(manifest)
     cases, eligibility = load_cases(data_dir)
     x = np.asarray([row[2] for row in cases], dtype=object)
     y = np.asarray([row[3] for row in cases], dtype=int)
@@ -128,6 +131,11 @@ def train_and_record(data_dir, tracking_db, receipt_path, experiment=EXPERIMENT)
             "untouched_test_claimed": "false",
             "configuration_sha256": fingerprint,
             "model_variant": name,
+            "training_git_head": provenance["git_head"] or "unknown",
+            "training_sources_state": provenance["training_sources_state"],
+            "source_sha256": provenance["source_sha256"],
+            "runtime_sha256": provenance["runtime_sha256"],
+            "data_manifest_sha256": provenance["data_manifest_sha256"],
         }) as run:
             mlflow.log_params({
                 "model": name,
@@ -188,6 +196,7 @@ def train_and_record(data_dir, tracking_db, receipt_path, experiment=EXPERIMENT)
                 "status": "OLIST_V2_ACTUAL_FIT_DEVELOPMENT",
                 "model": name, "fingerprint": fingerprint,
                 "source_files": manifest, "eligibility": dict(sorted(eligibility.items())),
+                "provenance": provenance,
                 "feature_order": columns,
                 "input_schema": list(INPUT_COLUMNS),
                 "validation_months": list(VALIDATION_MONTHS),
@@ -215,6 +224,7 @@ def train_and_record(data_dir, tracking_db, receipt_path, experiment=EXPERIMENT)
         "purchase_gap_days": PURCHASE_GAP_DAYS,
         "run_ids": run_ids,
         "feature_columns_by_model": feature_map,
+        "provenance": provenance,
         "means": results,
         "limitations": "Historical development only; no model or data rows logged.",
     }
