@@ -5,8 +5,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     NYC311_MODEL_DIR=/models/nyc311_dev_model_v1
 WORKDIR /app
 RUN groupadd --system app && useradd --system --gid app --home-dir /app app
-COPY requirements-api.txt /app/requirements-api.txt
-RUN python -m pip install --no-cache-dir -r /app/requirements-api.txt
+# CPython 3.14 Linux x86-64 wheel set. Use a separately verified lock on other platforms.
+COPY requirements-api-linux314.lock /app/
+RUN python -m pip install --no-cache-dir --require-hashes --only-binary=:all: -r /app/requirements-api-linux314.lock && python -m pip check
 COPY predict_nyc311.py nyc311_api.py /app/
 USER app
 EXPOSE 8000

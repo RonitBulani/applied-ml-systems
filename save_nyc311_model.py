@@ -12,11 +12,7 @@ import joblib
 import numpy as np
 from train_nyc311_baseline import FEATURES, fit_model, metrics, prep, read_data
 from train_nyc311_multiseason import check_dates
-
-SELECTABLE = {
-    'complaint_type_only': ('complaint_type',),
-    'request_time_features': FEATURES,
-}
+from predict_nyc311 import EXPECTED_FIELDS, SERVING_MODEL, check_classifier, load_verified_model
 
 
 def build(dataset_dir: Path, validation_path: Path, output_dir: Path):
@@ -28,8 +24,8 @@ def build(dataset_dir: Path, validation_path: Path, output_dir: Path):
     if validation.get('selection_metric') != '2025 pooled March+September average precision':
         raise ValueError('Unexpected model selection policy')
     selected = validation.get('selected_model')
-    if selected not in SELECTABLE:
-        raise ValueError('Selected model not supported for packaging')
+    if selected != SERVING_MODEL or tuple(FEATURES) != EXPECTED_FIELDS:
+        raise ValueError('Only the six-field request_time_features model can be packaged for this API')
     threshold = float(validation.get('selected_threshold'))
     if not 0 < threshold < 1:
         raise ValueError('Invalid decision threshold')
@@ -47,8 +43,9 @@ def build(dataset_dir: Path, validation_path: Path, output_dir: Path):
     if int(np.sum(years == 2026)) != validation['untouched_2026_rows']:
         raise ValueError('2026 integrity count differs')
 
-    fields = SELECTABLE[selected]
+    fields = EXPECTED_FIELDS
     model = fit_model(selected, prep([rows[i] for i in train_ix], fields), labels[train_ix], fields)
+    check_classifier(model)
     probabilities = model.predict_proba(prep([rows[i] for i in valid_ix], fields))[:, 1]
     reproduced = metrics(labels[valid_ix], probabilities, threshold)
     expected = validation['models'][selected]
@@ -68,7 +65,7 @@ def build(dataset_dir: Path, validation_path: Path, output_dir: Path):
         'status': 'NYC311_DEVELOPMENT_MODEL_SAVED',
         'model_name': selected,
         'feature_order': list(fields),
-        'threshold': round(threshold, 4),
+        'threshold': threshold,
         'dataset_sha256': fingerprint,
         'model_sha256': model_sha,
         'train_rows_2024': len(train_ix),
@@ -79,7 +76,7 @@ def build(dataset_dir: Path, validation_path: Path, output_dir: Path):
         'warning': 'Development completed-case model. Creation-time feature provenance and open-case selection bias unresolved. Never load untrusted joblib files.',
     }
     (output_dir / 'metadata.json').write_text(json.dumps(meta, indent=2) + '\n', encoding='utf-8')
-    reloaded = joblib.load(model_file)
+    reloaded, _ = load_verified_model(output_dir)
     probe = prep([rows[i] for i in valid_ix[:20]], fields)
     if not np.allclose(reloaded.predict_proba(probe), model.predict_proba(probe)):
         raise ValueError('Saved model fails reload smoke test')

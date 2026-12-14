@@ -25,32 +25,24 @@ The environment above has not been asserted to match the old MLflow database's v
 
 Olist input raw CSVs belong in `local_data/olist_raw`. Only locally generated or trusted data should be used. The project does **not** provide a point-in-time Olist status snapshot, an all-orders target or an Olist inference service.
 
-## NYC 311: Docker integration smoke test with a real saved model
+## NYC 311 Docker smoke test
 
-The GitHub CI Docker job tests that the API container starts but is **not ready without a mounted model**. To verify actual model deserialization and a real `POST /predict`, use the local development model you generated previously.
+The CI job checks that the container starts and reports that the model is unavailable. The local test uses a saved model to check the response to `example_request.json`.
 
-Prerequisites:
-- Docker Desktop running with Linux containers.
-- Local model directory `local_data/nyc311_dev_model_v1` containing `metadata.json` and `model.joblib` created from your own trusted training workflow.
-- Available local loopback port **18080**. This avoids the existing local API port 8000 and MLflow UI port 5000.
-
-From repo root:
+Start Docker Desktop with Linux containers on x86-64. The script expects `metadata.json` and `model.joblib` in `local_data/nyc311_dev_model_v1`. Use files from a trusted training run. [Set the metadata hash](nyc311_release_check.md) in the same PowerShell session, then run the script from the repository root.
 
 ```powershell
-git pull --ff-only origin main
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\smoke_nyc311_docker.ps1
 ```
 
-The script builds `nyc311-development-api:local`, mounts the **existing** saved model read-only, starts a temporary container bound to `127.0.0.1:18080`, calls `GET /health`, `GET /ready` and `POST /predict` using `example_request.json`, checks probability bounds, model checksum consistency and decision threshold, and removes its own container on both success and failure.
+The script builds `nyc311-development-api:local`, mounts the model directory read-only and starts a temporary container on `127.0.0.1:18080`. It calls `/health`, `/ready` and `/predict`, then removes the container. Use `-Port 18081` if port 18080 is in use.
 
-Expected output contains **`NYC311_DOCKER_REAL_MODEL_SMOKE_PASS`**. Report the output and Docker logs if anything fails; do not automatically regenerate or overwrite model artifacts. If another process occupies port 18080, use:
+If the model is in a separate checkout, pass its directory relative to the repository root. For example, with a sibling checkout called `applied_ml_starter`, run the following command.
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\smoke_nyc311_docker.ps1 -Port 18081
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\smoke_nyc311_docker.ps1 -ModelDir "..\applied_ml_starter\local_data\nyc311_dev_model_v1" -Port 18081
 ```
 
-The API is development-only and represents a model trained on completed requests, not a validated public prediction service. Passing this smoke test verifies local integration, **not** generalisation, prospective reliability or production readiness.
+A successful run returns `NYC311_DOCKER_REAL_MODEL_SMOKE_PASS`. Compare the model hash, probability, threshold and decision with the record for that model. If they differ, keep the original files and investigate the discrepancy.
 
-## After these checks
-
-Report the unit-test summary and JSON smoke result. If both pass, the code/data boundary, Docker entry point, saved model loading and local prediction path will have direct implementation evidence. The remaining work is documented portfolio review and source/provenance qualifications—not forced Olist deployment.
+The model was trained on completed requests. This check tells you whether the container can serve the example request. Performance on newly submitted requests needs a separate evaluation.
