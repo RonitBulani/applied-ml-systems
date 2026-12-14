@@ -9,7 +9,7 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
-from predict_nyc311 import load_verified_model, predict
+from predict_nyc311 import load_verified_model, predict, release_pin
 
 app = FastAPI(title="NYC 311 Development Inference API", version="0.1.0",
               description="Research/development scores for a historical completed-case cohort; not a production decision service.")
@@ -17,7 +17,11 @@ app = FastAPI(title="NYC 311 Development Inference API", version="0.1.0",
 
 class PredictionRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    created_date: str
+    created_date: str = Field(
+        max_length=26,
+        description="New York local YYYY-MM-DDTHH:MM, optional seconds and 1–6 fractional digits. "
+                    "A space may replace T. Omit offsets. Ambiguous and nonexistent times are rejected.",
+    )
     complaint_type: str | None = Field(default=None, max_length=200)
     borough: str | None = Field(default=None, max_length=200)
     channel: str | None = Field(default=None, max_length=200)
@@ -26,7 +30,7 @@ class PredictionRequest(BaseModel):
 @lru_cache(maxsize=1)
 def get_model():
     model_dir = Path(os.environ.get("NYC311_MODEL_DIR", "local_data/nyc311_dev_model_v1"))
-    return load_verified_model(model_dir)
+    return load_verified_model(model_dir, trusted_metadata_sha256=release_pin())
 
 
 @app.get("/health")

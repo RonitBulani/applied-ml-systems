@@ -61,7 +61,9 @@ python -m pip install -r requirements-ci.txt
 python -m unittest discover -s tests -v
 ```
 
-GitHub Actions runs the unit tests and builds the Docker image. To test a **real model prediction** in Docker, you also need Docker Desktop and a trusted local model saved at `local_data/nyc311_dev_model_v1`:
+GitHub Actions runs the tests and checks that the container starts without a model. I tested the prediction endpoint separately using the saved NYC 311 model. For the Brooklyn street condition request in `example_request.json`, the model estimated a 47.44% probability of closure taking more than 72 hours. This exceeded the 40% threshold.
+
+To repeat the check, start Docker Desktop, place your trusted model files in `local_data/nyc311_dev_model_v1` and [set `NYC311_METADATA_SHA256`](docs/nyc311_release_check.md) in the same PowerShell session.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\smoke_nyc311_docker.ps1

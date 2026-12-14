@@ -13,6 +13,12 @@ if (-not (Test-Path (Join-Path $model "metadata.json")) -or
     -not (Test-Path (Join-Path $model "model.joblib"))) {
     throw "Trusted saved NYC 311 model with metadata.json and model.joblib required."
 }
+if ($env:NYC311_METADATA_SHA256 -notmatch '^[a-fA-F0-9]{64}$') {
+    throw "Supply NYC311_METADATA_SHA256 from your trusted release record."
+}
+if ((Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $model "metadata.json")).Hash -ne $env:NYC311_METADATA_SHA256) {
+    throw "The mounted metadata does not match the approved release."
+}
 $docker = Get-Command docker -ErrorAction Stop
 $null = & docker info --format "{{.ServerVersion}}"
 if ($LASTEXITCODE -ne 0) { throw "Docker engine is not available." }
@@ -26,7 +32,7 @@ try {
         if ($LASTEXITCODE -ne 0) { throw "Docker image build failed." }
     } finally { Pop-Location }
     $mountSpec = "type=bind,source=$model,target=/models/nyc311_dev_model_v1,readonly"
-    $id = & docker run -d --name $container -p "127.0.0.1:${Port}:8000" --mount $mountSpec $image
+    $id = & docker run -d --env NYC311_METADATA_SHA256 --name $container -p "127.0.0.1:${Port}:8000" --mount $mountSpec $image
     if ($LASTEXITCODE -ne 0) { throw "Docker run failed." }
     $health = $null
     for ($i = 0; $i -lt 40; $i++) {

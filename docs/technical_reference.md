@@ -131,7 +131,9 @@ The model-saving step refuses to overwrite an existing output directory.
 
 ### Local prediction and API
 
-With the saved model available at `local_data/nyc311_dev_model_v1`:
+Use a trusted model in `local_data/nyc311_dev_model_v1`. Before running the CLI or starting the API, [set `NYC311_METADATA_SHA256`](nyc311_release_check.md) in PowerShell.
+
+Supply `created_date` in New York local time, for example `2025-09-03T14:30:00`. The API rejects dates without a time, timestamps with a UTC offset and local times that occur twice or are skipped when the clocks change.
 
 ```powershell
 python predict_nyc311.py --model-dir local_data/nyc311_dev_model_v1 --input example_request.json
@@ -142,14 +144,14 @@ Use `http://127.0.0.1:8000/docs` to inspect the API. It exposes `GET /health`, `
 
 ### Docker
 
-To test the **actual saved model** inside a temporary local Docker container, run `powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\smoke_nyc311_docker.ps1` from the repository root. It uses port 18080, leaving the usual 8000 API and 5000 MLflow UI ports free. See the [integration verification guide](local_reproducibility_and_docker_smoke.md) for prerequisites and failure handling.
+[Set the metadata hash](nyc311_release_check.md) in the current session before running either Docker example. The [smoke test](local_reproducibility_and_docker_smoke.md) uses port 18080 and removes the temporary container after the check.
 
 The Docker image contains the API code and its dependencies, **not** the dataset or model. Build it and mount a locally generated, trusted model directory read-only:
 
 ```powershell
 docker build -t nyc311-development-api:local .
 $modelPath = (Resolve-Path .\local_data\nyc311_dev_model_v1).Path
-docker run --rm --name nyc311-development -p 127.0.0.1:8000:8000 --mount "type=bind,source=$modelPath,target=/models/nyc311_dev_model_v1,readonly" nyc311-development-api:local
+docker run --rm --env NYC311_METADATA_SHA256 --name nyc311-development -p 127.0.0.1:8000:8000 --mount "type=bind,source=$modelPath,target=/models/nyc311_dev_model_v1,readonly" nyc311-development-api:local
 ```
 
 The container is intended for **localhost development**, not public deployment.

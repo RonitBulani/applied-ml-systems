@@ -26,7 +26,7 @@
 
 1. Follow the repository [walkthrough](portfolio_evidence_walkthrough.md) using pre-existing local JSON reports. Expected status: `APPLIED_ML_SYSTEMS_DEVELOPMENT_WALKTHROUGH` with NYC decision `INVESTIGATE` and the provisional Olist promise-only ranking candidate.
 2. Run `python -m unittest discover -s tests -v`; compare output with GitHub Actions. The test suite uses synthetic fixtures and mocked API interactions, not the absent historical datasets.
-3. If a trusted saved NYC development model and Docker Desktop are available, run `powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\smoke_nyc311_docker.ps1`. Expected `NYC311_DOCKER_REAL_MODEL_SMOKE_PASS`; it verifies an actual localhost model prediction but not operational validity.
+3. If Docker Desktop and a trusted NYC model are available, [set the metadata hash](nyc311_release_check.md) and [run the local Docker test](local_reproducibility_and_docker_smoke.md). Record the model hash, probability, threshold and decision alongside `NYC311_DOCKER_REAL_MODEL_SMOKE_PASS`. This checks one example request.
 4. Discuss [data provenance](data_sources_and_provenance.md), [prediction-time limits](prediction_time_and_maturity_gates.md), [NYC reliability](nyc311_monitoring_decision_record.md), and [Olist business utility](olist_model_readiness_gate.md).
 
 ## Before sharing with recruiters
