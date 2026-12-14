@@ -1,15 +1,42 @@
+# Local datasets and request exports
 local_data/
+archive.zip
+CMAPSSData.zip
+*.csv
+*.csv.gz
+*.parquet
+*.jsonl
+*.jsonl.gz
+
+# Keep explicitly named synthetic test fixtures visible for review.
+!/tests/fixtures/synthetic/*.csv
+!/tests/fixtures/synthetic/*.jsonl
+
+# Experiment tracking and saved models
 mlruns/
-mlflow.db
 *.joblib
+*.pkl
+*.pickle
+
+# SQLite databases and files created while they are in use
 *.sqlite
+*.sqlite3
 *.db
+*.sqlite-*
+*.sqlite3-*
+*.db-*
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+!.env.template
+*.key
+*.pem
+
+# Python environments and bytecode
 *.pyc
 __pycache__/
 .venv/
+.venv-*/
 venv/
-.env
-archive.zip
-# Isolated project environments
-.venv-ci/
-.venv-experiments/
