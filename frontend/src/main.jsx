@@ -13,11 +13,18 @@ import {
 } from "./logic.js";
 import "./styles.css";
 
-const tabs = ["Predict", "Explore", "Model evaluation"];
+const reviewMode = import.meta.env.MODE === "review";
+const tabs = reviewMode ? ["Explore", "Model evaluation"] : ["Predict", "Explore", "Model evaluation"];
+const sources = {
+  nyc: { name: "City of New York · NYC Open Data", url: "https://data.cityofnewyork.us/resource/erm2-nwe9.json" },
+  olist: { name: "Olist · Brazilian E-Commerce Public Dataset", url: "https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce" },
+  nasa: { name: "A. Saxena and K. Goebel · NASA Ames Prognostics Data Repository", url: "https://data.nasa.gov/docs/legacy/CMAPSSData.zip" },
+};
 const codeLink = "https://github.com/RonitBulani/applied-ml-systems";
 const fixed = (n, d = 2) => Number(n).toFixed(d);
 
 async function api(study, route, options = {}) {
+  if (reviewMode) throw new Error("Live prediction services are disabled in the evidence-only build.");
   const response = await fetch(`/api/${study}/${route}`, options);
   if (!response.ok) throw new Error(fetchError(response.status));
   return response.json();
@@ -361,6 +368,10 @@ function Explore({ study, data }) {
         ))}
       </ul>
       <p className="source">{d.source}</p>
+      <p className="source">Data source: <a href={sources[study].url}>{sources[study].name}</a>.
+        {study === "olist" && <> {" "}<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>.</>}
+        {" "}<a href={codeLink + "/blob/main/docs/data_sources_and_provenance.md"}>Provenance and usage notes</a>.
+      </p>
     </section>
   );
 }
@@ -524,9 +535,9 @@ function Evaluation({ study, data }) {
 
 function App() {
   const [study, setStudy] = useState("olist"),
-    [tab, setTab] = useState("Predict");
+    [tab, setTab] = useState(reviewMode ? "Explore" : "Predict");
   const [form, setForm] = useState({ ...defaultForms.olist }),
-    [ready, setReady] = useState("checking");
+    [ready, setReady] = useState(reviewMode ? "review" : "checking");
   const [result, setResult] = useState(null),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
@@ -536,7 +547,7 @@ function App() {
   const [samplePosition, setSamplePosition] = useState("high");
   useEffect(() => {
     setChoices(null);
-    if (ready !== "ready" || study === "olist") return;
+    if (reviewMode || ready !== "ready" || study === "olist") return;
     const controller = new AbortController();
     api(study, study === "nyc" ? "options" : "catalog", { signal: controller.signal })
       .then((value) => {
@@ -550,7 +561,7 @@ function App() {
     version = useRef(0);
   useEffect(() => {
     const abort = new AbortController();
-    fetch("/evidence.json", { signal: abort.signal })
+    fetch(import.meta.env.BASE_URL + "evidence.json", { signal: abort.signal })
       .then((r) => {
         if (!r.ok) throw new Error();
         return r.json();
@@ -576,9 +587,10 @@ function App() {
     setResult(null);
     setError("");
     setBusy(false);
-    setReady("checking");
+    setReady(reviewMode ? "review" : "checking");
   }
   function checkReady() {
+    if (reviewMode) return;
     readyRef.current?.abort();
     const controller = new AbortController();
     readyRef.current = controller;
@@ -687,10 +699,11 @@ function App() {
         <section className="hero">
           <div>
             <div className="eyebrow">Applied machine learning</div>
-            <h1>Ask a model.</h1>
+            <h1>{reviewMode ? "Explore the model evidence." : "Ask a model."}</h1>
             <p>
-              Explore three verified research systems. Choose a dataset to get
-              an understandable answer with supporting evidence.
+              {reviewMode
+                ? "Explore the methods, historical results and limitations of three applied machine learning studies. Live predictions require the separate local demo."
+                : "Explore three verified research systems. Choose a dataset to get an understandable answer with supporting evidence."}
             </p>
           </div>
           <div className="study-switch">
@@ -714,24 +727,30 @@ function App() {
             <span className="eyebrow">{studies[study].name}</span>
             <h2>{studies[study].question}</h2>
           </div>
-          <div className="service">
-            <span className={"service-dot " + ready} />
-            <span>
-              {ready === "checking"
-                ? "Checking service"
-                : ready === "ready"
-                  ? "Local service ready"
-                  : "Local service unavailable"}
-            </span>
-            <button
-              type="button"
-              className="text-button"
-              disabled={ready === "checking"}
-              onClick={checkReady}
-            >
-              Retry
-            </button>
-          </div>
+          {reviewMode ? (
+            <div className="service">
+              <span>Evidence-only view · no live predictions</span>
+            </div>
+          ) : (
+            <div className="service">
+              <span className={"service-dot " + ready} />
+              <span>
+                {ready === "checking"
+                  ? "Checking service"
+                  : ready === "ready"
+                    ? "Local service ready"
+                    : "Local service unavailable"}
+              </span>
+              <button
+                type="button"
+                className="text-button"
+                disabled={ready === "checking"}
+                onClick={checkReady}
+              >
+                Retry
+              </button>
+            </div>
+          )}
         </div>
         <nav className="tabs" aria-label="Workspace views">
           {tabs.map((t) => (
@@ -745,7 +764,7 @@ function App() {
             </button>
           ))}
         </nav>
-        {tab === "Predict" ? (
+        {!reviewMode && tab === "Predict" ? (
           <>
             <div className="prediction-grid">
               <PredictionForm
@@ -789,8 +808,10 @@ function App() {
         )}
         <footer>
           <span>
-            Local research demonstrations. No production deployment or live
-            operational decision claims.
+            {reviewMode
+              ? "Historical aggregate evidence only. No live prediction service."
+              : "Local research demonstrations. No production deployment or live operational decision claims."}
+            {evidence?.snapshot && " Evidence snapshot: " + evidence.snapshot + "."}
           </span>
           <a href={codeLink}>Repository ↗</a>
         </footer>

@@ -4,6 +4,19 @@ The React frontend has three views: Predict, Explore and Model evaluation. The d
 
 It serves local research examples. It does not connect to a commercial order-management system or real engines, and the NYC prospective pilot has a separate evaluation target.
 
+## Review the results without models
+
+The evidence-only build supports the Explore and Model evaluation views without any backend. It does not send prediction or readiness requests. From a clean clone:
+
+```powershell
+cd frontend
+npm ci
+npm run build:review
+npm run preview:review
+```
+
+Open http://127.0.0.1:4173/. The build creates a separate ignored `frontend/dist-review/` directory. It checks that the public directory contains only the aggregate evidence snapshot and that the build has the expected static files. Vite preview is for local checking, not public hosting. See the [deployment readiness review](deployment_readiness.md) before publishing the build.
+
 ## Start the local demo
 
 Once the two backend images, Olist experiment environment, frontend dependencies and trusted local data/model files are available, the launcher starts all four services from one terminal. It uses the existing model environments; it does not install dependencies or train models at startup. Olist still fits the verified historical fold in memory when first asked for a prediction.
@@ -132,4 +145,4 @@ npx playwright install chromium
 npm run test:browser
 ```
 
-The browser tests start and stop their own Vite server. Stop any manually running frontend first. Actual data and model verification remain separate local checks. Stop the local backend terminals with Ctrl+C when finished.
+The browser tests start and stop their own Vite development server and build an evidence-only preview under a subdirectory. Stop any manually running frontend or reviewer preview first (ports 5173 and 4173). Actual data and model verification remain separate local checks. Stop the local backend terminals with Ctrl+C when finished.

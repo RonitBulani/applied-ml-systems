@@ -1,7 +1,29 @@
 # Extend the locally verified NASA image without changing its model dependencies.
 ARG NASA_BASE_IMAGE=nasa-rul-development:local
 FROM ${NASA_BASE_IMAGE}
-RUN python -m pip install --no-cache-dir --only-binary=:all: fastapi==0.168.0 uvicorn==0.57.0 \
+# Debian 13 security fixes for the two package families found by Scout.
+# Upgrade only these installed packages if a base falls below the reviewed minimum.
+RUN set -eu; \
+    . /etc/os-release; \
+    if [ "${VERSION_CODENAME:-}" != trixie ]; then echo "Unreviewed Debian base" >&2; exit 1; fi; \
+    check_security_versions() { \
+        for pkg in libc-bin libc6; do \
+            dpkg --compare-versions "$(dpkg-query -W -f='${Version}' "$pkg")" ge '2.41-12+deb13u6' || return 1; \
+        done; \
+        for pkg in libssl3t64 openssl openssl-provider-legacy; do \
+            dpkg --compare-versions "$(dpkg-query -W -f='${Version}' "$pkg")" ge '3.5.10-1~deb13u1' || return 1; \
+        done; \
+    }; \
+    if ! check_security_versions; then \
+        apt-get update; \
+        apt-get install -y --no-install-recommends --only-upgrade \
+            libc-bin libc6 libssl3t64 openssl openssl-provider-legacy; \
+        rm -rf /var/lib/apt/lists/*; \
+    fi; \
+    check_security_versions
+RUN printf '%s\n' 'pip==26.3.1 --hash=sha256:5a08f47025d7d2502ca1434017098ba9ad26ab253cbfde8065aa4accc0d22afb' | \
+    python -m pip install --no-cache-dir --only-binary=:all: --require-hashes --no-deps -r /dev/stdin \
+    && python -m pip install --no-cache-dir --only-binary=:all: fastapi==0.168.0 uvicorn==0.57.0 \
     && python -m pip check
 WORKDIR /app
 CMD ["python", "-B", "-m", "uvicorn", "portfolio_nasa_api:app", "--host", "0.0.0.0", "--port", "8000"]
