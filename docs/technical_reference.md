@@ -78,6 +78,8 @@ The Olist v2 experiment `olist-delivery-v2-actual-training` fits three models **
 
 Read the [full Olist technical case study](olist_case_study.md), [purchase-time feature contract](olist_purchase_time_feature_contract_v1.md) and [negative calibration analysis](olist_temporal_calibration_negative_result.md). Original dataset links, attribution and unresolved licence/provenance requirements are documented in [data sources and provenance](data_sources_and_provenance.md).
 
+See [Checking Olist training records](olist_tracking.md) for the synthetic trial, evidence checks and receipt recovery procedure.
+
 ### Reproducing Olist development training
 
 For a fresh, isolated experiment environment, see the [local reproducibility guide](local_reproducibility_and_docker_smoke.md). It documents optional MLflow dependencies separately from the API environment. **Do not upgrade or rerun against your existing MLflow database just to reproduce an already logged experiment.**
