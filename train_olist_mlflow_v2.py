@@ -9,6 +9,8 @@ import hashlib
 import json
 import platform
 import sys
+import sqlite3
+from contextlib import closing, contextmanager
 from pathlib import Path
 
 import numpy as np
@@ -83,11 +85,41 @@ def prepare_folds(cases, months=VALIDATION_MONTHS, gap_days=PURCHASE_GAP_DAYS):
     return folds
 
 
-def train_and_record(data_dir, tracking_db, receipt_path, experiment=EXPERIMENT):
-    if receipt_path.exists():
-        raise ValueError(f"Receipt exists; refusing duplicate run: {receipt_path}")
+@contextmanager
+def training_guard(tracking_db):
+    """Serialise cooperating Olist trainers sharing a local SQLite database.
+
+    Hold a write reservation on a separate, permanent file. Never delete the
+    file to release a lock. Closing the connection releases the reservation
+    without blocking MLflow's own writes to the tracking database.
+    """
     if not tracking_db.is_file():
         raise ValueError(f"Existing MLflow database not found: {tracking_db}")
+    database = tracking_db.resolve(strict=True)
+    lock = database.with_name(database.name + ".olist-lock.sqlite")
+    if lock.is_symlink() or (lock.exists() and lock.samefile(database)):
+        raise ValueError("Invalid Olist training lock path")
+    try:
+        with closing(sqlite3.connect(lock, timeout=0)) as guard:
+            try:
+                guard.execute("BEGIN IMMEDIATE")
+            except sqlite3.OperationalError as exc:
+                if getattr(exc, "sqlite_errorcode", None) == sqlite3.SQLITE_BUSY:
+                    raise ValueError("Olist training already in progress for this database") from exc
+                raise
+            yield
+    except sqlite3.Error as exc:
+        raise ValueError(f"Olist SQLite operation failed: {exc}") from exc
+
+
+def train_and_record(data_dir, tracking_db, receipt_path, experiment=EXPERIMENT):
+    with training_guard(tracking_db):
+        return _train_locked(data_dir, tracking_db, receipt_path, experiment)
+
+
+def _train_locked(data_dir, tracking_db, receipt_path, experiment):
+    if receipt_path.exists():
+        raise ValueError(f"Receipt exists; refusing duplicate run: {receipt_path}")
     manifest = source_manifest(data_dir)
     fingerprint = configuration_fingerprint(manifest)
     provenance = capture()
