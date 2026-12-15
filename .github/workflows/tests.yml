@@ -45,6 +45,41 @@ jobs:
           else:
               raise AssertionError('Readiness should be 503 without a model mount')
           PY
+      - name: Verify synthetic model predictions and failure recovery
+        run: python -B scripts/smoke_nyc311_synthetic.py --docker nyc311-development-api:ci
       - name: Container logs
         if: always()
         run: docker logs nyc311-ci || true
+  experiment-tracking:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+          cache: pip
+          cache-dependency-path: |
+            requirements-api.txt
+            requirements-ci.txt
+      - name: Install isolated experiment test dependencies
+        run: |
+          python -m pip install -r requirements-ci.txt mlflow==3.18.1
+          python -m pip check
+      - name: Exercise Olist tracking and receipt recovery
+        run: python -I -B scripts/check_olist_tracking.py
+      - name: Exercise NASA tracking and evidence checks with synthetic aggregates
+        run: python -I -B scripts/check_nasa_tracking.py
+  nasa-runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the isolated NASA benchmark environment
+        run: docker build --platform linux/amd64 --tag nasa-rul-development:ci - < Dockerfile.nasa
+      - name: Run NASA tests without source data
+        run: |
+          docker run --rm --platform linux/amd64 --network none \
+            --mount "type=bind,source=$PWD,target=/app,readonly" \
+            --workdir /app nasa-rul-development:ci \
+            python -B -m unittest discover -s tests -p 'test_nasa_*.py' -v
