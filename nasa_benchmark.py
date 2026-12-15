@@ -37,6 +37,21 @@ def widening(ids, actual, low, high):
     return max(0., float(errors[order[index]]))
 
 
+def fit_predict(x, y, inputs):
+    """Fit the frozen point and quantile models using fitting windows only."""
+    def train(loss, quantile=None):
+        model = HistGradientBoostingRegressor(
+            loss=loss, quantile=quantile, max_iter=75, max_leaf_nodes=12,
+            min_samples_leaf=15, early_stopping=False, random_state=42,
+        )
+        model.fit(x, y)
+        return np.maximum(0, model.predict(inputs))
+
+    point = train("absolute_error")
+    low, high = np.sort([train("quantile", .1), train("quantile", .9)], axis=0)
+    return point, low, high
+
+
 def predict(training, endpoints):
     centers, ids, x, y, fit = prepare(training)
     if any(e.subset != centers.subset or e.unit != i
@@ -52,16 +67,7 @@ def predict(training, endpoints):
         requests = [(e, len(e.readings)) for e in endpoints if len(e.readings) >= 20]
         inputs = np.vstack([inputs, features(centers, requests)])
 
-    def train(loss, quantile=None):
-        model = HistGradientBoostingRegressor(
-            loss=loss, quantile=quantile, max_iter=75, max_leaf_nodes=12,
-            min_samples_leaf=15, early_stopping=False, random_state=42,
-        )
-        model.fit(x[fit], y[fit])
-        return np.maximum(0, model.predict(inputs))
-
-    point = train("absolute_error")
-    low, high = np.sort([train("quantile", .1), train("quantile", .9)], axis=0)
+    point, low, high = fit_predict(x[fit], y[fit], inputs)
     delta = widening(ids[~fit], y[~fit], low[:n], high[:n])
     values = ref[:, [1, 0, 2, 0, 2]].copy()
     values[supported] = np.c_[point[n:], low[n:], high[n:],
@@ -136,11 +142,15 @@ def score(raw, archive):
                 pooled_age=by_age(rows, actual))
 
 
-def replay(path):
+def check_runtime():
     for package, expected in {"numpy": "2.3.5", "scipy": "1.17.0", "scikit-learn": "1.8.0",
                               "joblib": "1.5.3", "threadpoolctl": "3.6.0"}.items():
         if version(package) != expected:
             raise ValueError(f"Expected {package}=={expected}")
+
+
+def replay(path):
+    check_runtime()
     data = path.read_bytes()
     if hashlib.sha256(data).hexdigest() != ARCHIVE_SHA256:
         raise ValueError("Archive checksum mismatch")
