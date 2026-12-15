@@ -24,13 +24,29 @@ HEADER = ("subset unit age short unsupported base_low baseline base_high "
 
 
 def baseline(lengths, age):
+    lengths = np.asarray(lengths)
+    if (lengths.ndim != 1 or not len(lengths) or lengths.dtype.kind not in "iu"
+            or (lengths <= 0).any()):
+        raise ValueError("Invalid fitting lifetimes")
+    if (isinstance(age, (bool, np.bool_)) or not isinstance(age, (int, np.integer))
+            or age <= 0):
+        raise ValueError("Invalid prediction age")
     remaining = lengths[lengths > age] - age
     return np.quantile(remaining, [.1, .5, .9]) if len(remaining) else np.zeros(3)
 
 
 def widening(ids, actual, low, high):
     """Weight each calibration engine equally across its windows."""
-    weights = 1 / np.bincount(ids)[ids]
+    ids = np.asarray(ids)
+    actual, low, high = (np.asarray(a, dtype=float) for a in (actual, low, high))
+    if (ids.ndim != 1 or not len(ids) or ids.dtype.kind not in "iu"
+            or (ids <= 0).any()):
+        raise ValueError("Invalid calibration engine IDs")
+    if any(a.shape != ids.shape or not np.isfinite(a).all() or (a < 0).any()
+           for a in (actual, low, high)) or (low > high).any():
+        raise ValueError("Invalid calibration values")
+    _, inverse, counts = np.unique(ids, return_inverse=True, return_counts=True)
+    weights = 1 / counts[inverse]
     errors = np.maximum(low - actual, actual - high)
     order = np.argsort(errors)
     index = np.searchsorted(np.cumsum(weights[order]), .8 * weights.sum())
@@ -39,13 +55,24 @@ def widening(ids, actual, low, high):
 
 def fit_predict(x, y, inputs):
     """Fit the frozen point and quantile models using fitting windows only."""
+    x, y, inputs = map(np.asarray, (x, y, inputs))
+    if (x.ndim != 2 or x.shape[1] != 43 or not len(x)
+            or inputs.ndim != 2 or inputs.shape[1] != 43 or not len(inputs)
+            or y.shape != (len(x),)
+            or not all(np.isfinite(a).all() for a in (x, y, inputs))
+            or (y < 0).any()):
+        raise ValueError("Invalid fitting or prediction arrays")
+
     def train(loss, quantile=None):
         model = HistGradientBoostingRegressor(
             loss=loss, quantile=quantile, max_iter=75, max_leaf_nodes=12,
             min_samples_leaf=15, early_stopping=False, random_state=42,
         )
         model.fit(x, y)
-        return np.maximum(0, model.predict(inputs))
+        prediction = model.predict(inputs)
+        if prediction.shape != (len(inputs),) or not np.isfinite(prediction).all():
+            raise ValueError("Invalid estimator output")
+        return np.maximum(0, prediction)
 
     point = train("absolute_error")
     low, high = np.sort([train("quantile", .1), train("quantile", .9)], axis=0)
@@ -54,10 +81,15 @@ def fit_predict(x, y, inputs):
 
 def predict(training, endpoints):
     centers, ids, x, y, fit = prepare(training)
-    if any(e.subset != centers.subset or e.unit != i
+    if not endpoints or any(e.subset != centers.subset or e.unit != i
            for i, e in enumerate(endpoints, 1)):
         raise ValueError("Invalid endpoint subset or unit order")
     lengths = np.array([len(training[i - 1].readings) for i in np.unique(ids[fit])])
+    for engine in endpoints:
+        readings = np.asarray(engine.readings, dtype=float)
+        if (readings.ndim != 2 or readings.shape[1] != 24 or not len(readings)
+                or not np.isfinite(readings).all()):
+            raise ValueError("Invalid endpoint readings")
     ages = np.array([len(e.readings) for e in endpoints])
     ref = np.array([baseline(lengths, age) for age in ages])
     supported = ages >= 20

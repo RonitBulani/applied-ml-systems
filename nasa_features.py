@@ -34,17 +34,29 @@ def _settings(values):
     return rounded.astype(int)
 
 
+def checked_window(engine, cycle):
+    """Validate a 20-cycle window even for an Engine constructed in memory."""
+    window = np.asarray(engine.history(cycle), dtype=float)
+    if window.shape != (20, 24) or not np.isfinite(window).all():
+        raise ValueError("Expected finite 20-cycle window with 24 readings per cycle")
+    return window
+
+
 def fit_centers(fitting):
     """Use only the first 20 observations of each fitting engine."""
     if not fitting or any(e.subset != fitting[0].subset for e in fitting):
         raise ValueError("Expected one nonempty fitting subset")
     if len({e.unit for e in fitting}) != len(fitting):
         raise ValueError("Repeated fitting engine")
-    early = np.vstack([e.history(20) for e in fitting])
+    early = np.vstack([checked_window(e, 20) for e in fitting])
     settings = _settings(early[:, 0])
     values = np.full((43, 21), np.nan)
     for setting in np.unique(settings):
-        values[setting] = early[settings == setting, 3:].mean(axis=0)
+        with np.errstate(over="ignore", invalid="ignore"):
+            center = early[settings == setting, 3:].mean(axis=0)
+        if not np.isfinite(center).all():
+            raise ValueError("Nonfinite preprocessing center")
+        values[setting] = center
     values.setflags(write=False)
     return Centers(fitting[0].subset, values)
 
@@ -54,15 +66,19 @@ def features(centers, requests):
     requests = tuple(requests)
     if not requests or any(e.subset != centers.subset for e, _ in requests):
         raise ValueError("Expected requests from the fitted subset")
-    windows = np.asarray([e.history(t) for e, t in requests], dtype=float)
+    if centers.values.shape != (43, 21):
+        raise ValueError("Unexpected preprocessing center shape")
+    windows = np.stack([checked_window(e, t) for e, t in requests])
     settings = _settings(windows[:, :, 0])
-    adjusted = windows[:, :, 3:] - centers.values[settings]
+    with np.errstate(over="ignore", invalid="ignore"):
+        adjusted = windows[:, :, 3:] - centers.values[settings]
     if not np.isfinite(adjusted).all():
         raise ValueError("Unseen operating setting or nonfinite sensor")
     time = np.arange(20) - 9.5
-    slopes = np.einsum("i,nij->nj", time, adjusted) / 665.0
-    ages = np.array([t for _, t in requests])
-    result = np.c_[ages, adjusted.mean(axis=1), slopes]
+    with np.errstate(over="ignore", invalid="ignore"):
+        slopes = np.einsum("i,nij->nj", time, adjusted) / 665.0
+        ages = np.array([t for _, t in requests])
+        result = np.c_[ages, adjusted.mean(axis=1), slopes]
     if not np.isfinite(result).all():
         raise ValueError("Nonfinite feature")
     return result
