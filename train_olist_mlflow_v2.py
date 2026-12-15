@@ -119,6 +119,7 @@ def train_and_record(data_dir, tracking_db, receipt_path, experiment=EXPERIMENT)
     run_ids = {}
     results = {}
     feature_map = {}
+    evidence_hashes = {}
     for name in MODELS:
         columns = selected_columns(make_model(name))
         feature_map[name] = columns
@@ -192,7 +193,7 @@ def train_and_record(data_dir, tracking_db, receipt_path, experiment=EXPERIMENT)
                     ])), 6)
             mlflow.log_metrics({"mean_" + k: v for k, v in means.items()})
             # Write aggregate-only metadata; no feature rows, predictions or identities.
-            mlflow.log_dict({
+            evidence = {
                 "status": "OLIST_V2_ACTUAL_FIT_DEVELOPMENT",
                 "model": name, "fingerprint": fingerprint,
                 "source_files": manifest, "eligibility": dict(sorted(eligibility.items())),
@@ -211,7 +212,10 @@ def train_and_record(data_dir, tracking_db, receipt_path, experiment=EXPERIMENT)
                     "The previously examined June-August 2018 period is excluded.",
                     "Large month-level calibration errors remain; no deployment claim.",
                 ],
-            }, "development_evidence.json")
+            }
+            mlflow.log_dict(evidence, "development_evidence.json")
+            evidence_hashes[name] = digest(evidence)
+            mlflow.set_tag("evidence_sha256", evidence_hashes[name])
             run_ids[name] = run.info.run_id
             results[name] = means
     receipt = {
@@ -224,6 +228,7 @@ def train_and_record(data_dir, tracking_db, receipt_path, experiment=EXPERIMENT)
         "purchase_gap_days": PURCHASE_GAP_DAYS,
         "run_ids": run_ids,
         "feature_columns_by_model": feature_map,
+        "evidence_sha256": evidence_hashes,
         "provenance": provenance,
         "means": results,
         "limitations": "Historical development only; no model or data rows logged.",

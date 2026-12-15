@@ -14,7 +14,7 @@ import sqlite3
 from train_olist_mlflow_v2 import EXPERIMENT, MODELS
 
 
-def inventory(database, experiment, fingerprint):
+def inventory(database, experiment, fingerprint, *, details=False):
     if not re.fullmatch(r"[0-9a-f]{64}", fingerprint):
         raise ValueError("Expected a lowercase configuration SHA-256")
     uri = database.resolve(strict=True).as_uri() + "?mode=ro"
@@ -39,7 +39,17 @@ def inventory(database, experiment, fingerprint):
             WHERE r.experiment_id=? AND t.value=?
             ORDER BY r.run_uuid
         """, (entry[0], fingerprint))
-        return entry[1], [dict(row) for row in rows]
+        result = [dict(row) for row in rows]
+        if details:
+            for row in result:
+                for table in ("params", "tags", "latest_metrics"):
+                    pairs = db.execute(f"SELECT key, value FROM {table} WHERE run_uuid=?",
+                                       (row["id"],)).fetchall()
+                    row[table] = {k: v for k, v in pairs}
+                if db.execute("SELECT 1 FROM latest_metrics WHERE run_uuid=? AND is_nan=1",
+                              (row["id"],)).fetchone():
+                    raise ValueError("Non-finite MLflow metric")
+        return entry[1], result
 
 
 def classify(stage, rows):
