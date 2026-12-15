@@ -4,7 +4,7 @@ This document records why I kept Olist as a retrospective late-delivery ranking 
 
 ## Decision
 
-The results are useful for comparing which historical delivered orders would have ranked highest for attention. I retained the **promise-based model as a provisional research candidate**, rather than developing an API or applying another calibration method to the same data.
+The results are useful for comparing which historical delivered orders would have ranked highest for attention. I retained the **promise-based model as a provisional research candidate**, rather than developing an operational checkout API or applying another calibration method to the same data.
 
 The practical question behind the study is which 5% or 10% of orders might deserve extra attention at checkout. That would only make sense if the information used by the model existed at checkout, the outcome could be established for all relevant orders, and some useful action could follow an alert. The historical archive cannot verify all three conditions.
 
@@ -48,7 +48,7 @@ The five development folds have already informed feature choice and diagnostics.
 
 ## Engineering decision
 
-I have not packaged an Olist API or automatic retraining service. The existing MLflow runs, data fingerprints and negative calibration result are more useful at this stage than another model trained on the same development folds. The next meaningful improvement would depend on stronger checkout-time data and independent evaluation.
+I have not packaged an operational checkout API or automatic retraining service. The later [local prediction interface](frontend_setup.md) includes a historical lookup for eligible delivered orders only. It reproduces the original fold scores, not a prospective checkout prediction. The existing MLflow runs, data fingerprints and negative calibration result are more useful at this stage than another model trained on the same development folds. The next meaningful improvement would depend on stronger checkout-time data and independent evaluation.
 
 The alert-budget results below have already been reviewed. They help answer the ranking question without fitting new models.
 
@@ -78,4 +78,4 @@ The combined model's additional recall versus promise-only is **0.005652** (0.56
 
 These monthly percentages vary substantially partly because the late-delivery prevalence changes (4.39%, 12.40%, 5.70%, 18.96%, 6.56%). Compare within-month lift and recall as well as precision; avoid portraying the mean as stable live performance. The constant-rate comparator has fully tied scores and therefore no meaningful risk ranking at a fixed capacity. Probability calibration remains inadequate for operational thresholds; the negative calibration result is preserved.
 
-**Current conclusion:** The promise-only model offers most of the measured improvement with fewer unverified inputs, so it remains the simpler research candidate for ranking. The cart-plus-promise variant is a useful comparison, not a production selection. Before any live use, I would need a clearer account of checkout-time fields, the full order population and new validation data.
+**Current conclusion:** The promise-only model offers most of the measured improvement over the other logistic variants with fewer unverified inputs, so it remains the simpler research candidate for ranking. A later comparison with a historical state and promise-band rule found mean top-10% precision improved by 2.039 percentage points, but the monthly stability criterion failed. See the [evidence-only reviewer](deployment_readiness.md). The cart-plus-promise variant is a useful comparison, not a production selection. Before any live use, I would need a clearer account of checkout-time fields, the full order population and new validation data.
