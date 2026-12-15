@@ -65,11 +65,15 @@ A separate calibration experiment made probability estimates worse. The maturity
 
 ## Shared code, tests and reproducibility
 
-The projects share just two small utilities: `ml_common/integrity.py` for file checksums and `ml_common/metrics.py` for classification probability metrics. Their labels, features, validation rules and model lifecycles remain separate.
+NYC 311 and Olist share three small utilities. `ml_common/integrity.py` checks file hashes, `ml_common/metrics.py` calculates binary classification scores, and `ml_common/classification.py` checks feature dimensions, training labels, class order and probability outputs around a caller-supplied classifier. Each study still defines its own eligibility, features, validation folds, estimator and decision rules.
 
-The `tests/` directory covers data and feature contracts, synthetic evaluation examples, model input validation, API behaviour and update reconciliation. GitHub Actions runs the unit tests and builds the Docker image, but its container check does not include a trained model. The separate `scripts/smoke_nyc311_docker.ps1` script loads a trusted local model and checks a real prediction.
+The classifier helper preserves the existing categorical pipelines and unrounded probabilities. It is used in NYC training and Olist MLflow training. The NASA regression implementation and its archived verification source files remain unchanged.
 
-Finally, `portfolio_evidence_walkthrough.py` reads previously generated aggregate JSON reports and writes a checked summary of both studies. It does not train new models or score new data. See the [walkthrough instructions](portfolio_evidence_walkthrough.md), [detailed technical reference](technical_reference.md) and [repository overview](../README.md).
+The read-only `scripts/check_shared_classification.py` replay compares direct and shared classifier execution on the original, checksum-verified historical sources. Run it in the original experiment environment. It checks individual probability equality within that runtime, archived metrics to six-decimal tolerance, and the relevant alert counts. It does not write new model or tracking files.
+
+The `tests/` directory covers data and feature contracts, synthetic evaluation examples, model input validation, API behaviour and update reconciliation. GitHub Actions runs the unit tests, synthetic Docker inference and recovery, disposable MLflow integration checks and isolated NASA tests. The separate `scripts/smoke_nyc311_docker.ps1` script loads a trusted local model and checks a real prediction.
+
+Finally, `portfolio_evidence_walkthrough.py` reads previously generated aggregate JSON reports and writes a checked summary of the original NYC and Olist studies. It does not train new models or score new data. See the [walkthrough instructions](portfolio_evidence_walkthrough.md), [detailed technical reference](technical_reference.md) and [repository overview](../README.md).
 
 ## Where the evidence stops
 

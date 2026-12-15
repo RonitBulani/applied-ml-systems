@@ -13,7 +13,7 @@ SOURCES = (
     "train_olist_baseline.py", "evaluate_olist_windows.py",
     "evaluate_olist_alert_budgets.py", "compare_olist_cart_features.py",
     "compare_olist_promise_features.py", "ml_common/__init__.py",
-    "ml_common/integrity.py", "ml_common/metrics.py",
+    "ml_common/integrity.py", "ml_common/metrics.py", "ml_common/classification.py",
 )
 PACKAGES = ("mlflow", "mlflow-skinny", "numpy", "scipy", "scikit-learn",
             "joblib", "threadpoolctl", "pandas", "sqlalchemy")

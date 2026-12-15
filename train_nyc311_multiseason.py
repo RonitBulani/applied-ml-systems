@@ -12,6 +12,7 @@ from datetime import datetime
 from pathlib import Path
 
 import numpy as np
+from ml_common.classification import positive_probabilities
 from train_nyc311_baseline import FEATURES, read_data, prep, fit_model, metrics, choose_threshold
 
 ALLOWED_WINDOWS = {
@@ -59,7 +60,7 @@ def execute(folder):
         train_x = prep([source_rows[i] for i in train_ix], fields)
         valid_x = prep([source_rows[i] for i in valid_ix], fields)
         model = fit_model(kind, train_x, y_train, fields)
-        probabilities = model.predict_proba(valid_x)[:, 1]
+        probabilities = positive_probabilities(model, valid_x, feature_count=len(fields))
         threshold = choose_threshold(y_valid, probabilities)
         thresholds[kind] = threshold
         prob_by_model[kind] = probabilities

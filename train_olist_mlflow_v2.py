@@ -18,6 +18,7 @@ import sklearn
 
 from olist_provenance import capture, digest
 from ml_common.integrity import sha256_file
+from ml_common.classification import fit_predict_binary
 from compare_olist_promise_features import load_cases, make_model
 from evaluate_olist_alert_budgets import calibration, top_budget
 from evaluate_olist_windows import FEATURES, PURCHASE_GAP_DAYS, VALIDATION_MONTHS, evaluate, fold_boundaries, fold_indices
@@ -185,8 +186,7 @@ def _train_locked(data_dir, tracking_db, receipt_path, experiment):
                 estimator = make_model(name)
                 if selected_columns(estimator) != columns:
                     raise ValueError("Feature selection changed between folds")
-                estimator.fit(x[train], y[train])
-                p = estimator.predict_proba(x[valid])[:, 1]
+                p = fit_predict_binary(estimator, x[train], y[train], x[valid])
                 metrics = evaluate(y[valid], p)
                 cal = calibration(y[valid], p)
                 alerts = {f"top_{int(b * 100)}_percent": top_budget(y[valid], p, b)
