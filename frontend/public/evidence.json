@@ -1,0 +1,193 @@
+{
+  "snapshot": "2026-12-15",
+  "regressionTests": 388,
+  "nyc": {
+    "label": "NYC 311",
+    "status": "Historical development",
+    "scope": "Completed service requests only",
+    "periods": [
+      {
+        "key": "pooled",
+        "name": "March + September 2025",
+        "n": 129783,
+        "positive": 30200,
+        "alerts": 36682,
+        "hits": 26541,
+        "ap": 0.812142,
+        "auc": 0.947876,
+        "brier": 0.075615,
+        "ruleAp": 0.806405,
+        "ruleAuc": 0.946858,
+        "ruleBrier": 0.076181,
+        "ruleHits": 26344.7
+      },
+      {
+        "key": "march",
+        "name": "March 2025",
+        "n": 63634,
+        "positive": 14561,
+        "alerts": 17351,
+        "hits": 12610,
+        "ap": 0.81215,
+        "auc": 0.945659,
+        "brier": 0.075378,
+        "ruleAp": 0.810066,
+        "ruleAuc": 0.945933,
+        "ruleBrier": 0.076702,
+        "ruleHits": 12419.9
+      },
+      {
+        "key": "september",
+        "name": "September 2025",
+        "n": 66149,
+        "positive": 15639,
+        "alerts": 19331,
+        "hits": 13931,
+        "ap": 0.810054,
+        "auc": 0.949552,
+        "brier": 0.075843,
+        "ruleAp": 0.802863,
+        "ruleAuc": 0.947867,
+        "ruleBrier": 0.075681,
+        "ruleHits": 13924.8
+      }
+    ],
+    "threshold": 0.4,
+    "elevatorOverprediction": [
+      31.9,
+      46.0
+    ],
+    "method": "Logistic regression with complaint type, borough, channel and creation-time features. The comparison rule uses smoothed complaint-type and channel rates from 2024.",
+    "limits": [
+      "The training and development cohorts exclude open requests.",
+      "Some published input fields may have changed since creation.",
+      "Elevator requests showed substantial overconfidence.",
+      "The separate public-status pilot is ongoing and is not an evaluation of this historical classifier."
+    ],
+    "source": "Historical 2025 replay and smoothing sensitivity, 14 December 2026"
+  },
+  "olist": {
+    "label": "Olist e-commerce",
+    "status": "Research only",
+    "scope": "Eventually delivered historical orders",
+    "months": [
+      "Sep 2017",
+      "Nov 2017",
+      "Jan 2018",
+      "Mar 2018",
+      "May 2018"
+    ],
+    "budgets": {
+      "10": {
+        "slots": [
+          415,
+          729,
+          707,
+          701,
+          675
+        ],
+        "model": [
+          57,
+          133,
+          76,
+          302,
+          122
+        ],
+        "rule": [
+          21,
+          113,
+          62,
+          339,
+          108
+        ],
+        "meanGap": 2.039
+      },
+      "5": {
+        "slots": [
+          208,
+          365,
+          354,
+          351,
+          338
+        ],
+        "model": [
+          34,
+          64,
+          39,
+          139,
+          59
+        ],
+        "rule": [
+          12,
+          56,
+          35,
+          161,
+          70
+        ],
+        "meanGap": 0.875
+      }
+    },
+    "method": "Purchase-time location and provisional promise logistic regression versus a state and promise-band historical rule at the same review capacity.",
+    "limits": [
+      "The archive does not establish immutable checkout-time promise or cart values.",
+      "The monthly stability criterion failed despite the average top-10% ranking gain.",
+      "Delivered-only selection excludes unresolved or undelivered orders.",
+      "No operational checkout prediction or delivery interval is established."
+    ],
+    "source": "Historical alert-budget report and OL-02 tie/stability audit, 13 December 2026"
+  },
+  "nasa": {
+    "label": "NASA C-MAPSS",
+    "status": "Simulation research",
+    "scope": "Official simulated engine endpoints",
+    "subsets": [
+      {
+        "name": "FD001",
+        "n": 100,
+        "baselineMae": 28.905,
+        "modelMae": 14.674681038841973,
+        "rawCoverage": 72.0,
+        "coverage": 90.0
+      },
+      {
+        "name": "FD002",
+        "n": 259,
+        "baselineMae": 30.806949806949806,
+        "modelMae": 18.072668633268577,
+        "rawCoverage": 78.37837837837837,
+        "coverage": 84.55598455598455
+      },
+      {
+        "name": "FD003",
+        "n": 100,
+        "baselineMae": 33.255,
+        "modelMae": 18.755355882923087,
+        "rawCoverage": 72.0,
+        "coverage": 73.0
+      },
+      {
+        "name": "FD004",
+        "n": 248,
+        "baselineMae": 44.58870967741935,
+        "modelMae": 23.104509448467475,
+        "rawCoverage": 70.96774193548387,
+        "coverage": 89.91935483870968
+      }
+    ],
+    "coverageTarget": 80,
+    "pooledCoverage": 85.6,
+    "maeDifferenceCI": [
+      -17.93629035258243,
+      -13.538964731070173
+    ],
+    "overestimate20": 23.023337277369535,
+    "method": "Separate histogram gradient boosting models per subset, using age and 20-cycle sensor means and trends. Quantile models estimate ranges widened using calibration engines.",
+    "limits": [
+      "FD003 calibrated coverage was 73% against the intended 80%.",
+      "Nine point estimates fell outside their calibrated intervals.",
+      "The official test endpoints have been examined; further tuning on them would be exploratory.",
+      "Simulation results do not establish maintenance safety, operational savings or warning timing."
+    ],
+    "source": "Frozen C-MAPSS endpoint evaluation, 14 December 2026"
+  }
+}

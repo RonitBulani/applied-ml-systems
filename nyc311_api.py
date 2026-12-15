@@ -9,7 +9,7 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
-from predict_nyc311 import load_verified_model, predict, release_pin
+from predict_nyc311 import EXPECTED_FIELDS, load_verified_model, predict, release_pin
 
 app = FastAPI(title="NYC 311 Development Inference API", version="0.1.0",
               description="Research/development scores for a historical completed-case cohort; not a production decision service.")
@@ -47,6 +47,33 @@ def ready():
         raise HTTPException(status_code=503, detail="Model is unavailable or incompatible") from None
     return {"status": "ready", "model_sha256": metadata["model_sha256"],
             "threshold": float(metadata["threshold"])}
+
+
+@app.get("/options")
+def options():
+    """Return categorical choices from the verified fitted encoder."""
+    try:
+        model, _ = get_model()
+        steps = model.named_steps
+        if "encode" in steps:
+            transformer = steps["encode"]
+            name, pipeline, columns = transformer.transformers_[0]
+            if name != "categories" or list(columns) != list(range(len(EXPECTED_FIELDS))):
+                raise ValueError("Unexpected fitted feature order")
+            encoder = pipeline.named_steps["onehot"]
+        else:
+            encoder = steps["onehotencoder"]
+        categories = encoder.categories_
+        if len(categories) != len(EXPECTED_FIELDS):
+            raise ValueError("Unexpected fitted feature count")
+        result = {}
+        for field, values in zip(EXPECTED_FIELDS[:3], categories[:3]):
+            if not len(values) or any(not isinstance(v, str) or not 0 < len(v) <= 200 for v in values):
+                raise ValueError("Invalid fitted category")
+            result[field] = sorted(set(values))
+        return result
+    except Exception:
+        raise HTTPException(status_code=503, detail="Fitted categories are unavailable") from None
 
 
 @app.post("/predict")

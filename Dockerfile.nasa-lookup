@@ -1,0 +1,7 @@
+# Extend the locally verified NASA image without changing its model dependencies.
+ARG NASA_BASE_IMAGE=nasa-rul-development:local
+FROM ${NASA_BASE_IMAGE}
+RUN python -m pip install --no-cache-dir --only-binary=:all: fastapi==0.168.0 uvicorn==0.57.0 \
+    && python -m pip check
+WORKDIR /app
+CMD ["python", "-B", "-m", "uvicorn", "portfolio_nasa_api:app", "--host", "0.0.0.0", "--port", "8000"]
