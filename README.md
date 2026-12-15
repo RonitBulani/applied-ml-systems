@@ -56,6 +56,12 @@ The [NASA case study and reproduction guide](docs/nasa_remaining_life.md) explai
 
 The [architecture overview](docs/architecture_overview.md) follows the three datasets from collection and validation through to evaluation and the final decisions. NYC 311 and Olist share small checksum and probability-metric helpers in `ml_common/`; the models and their evaluation rules remain separate.
 
+### Try the local prediction interface
+
+The React frontend lets you choose a dataset and request an understandable prediction. Olist uses identifiers from the verified historical delivered-order archive. NASA uses a simulation subset, engine identifier and optional observed cycle. NYC uses the existing development API.
+
+The model and data services run locally in their own environments. The [frontend setup guide](docs/frontend_setup.md) describes the startup commands, the evaluation views and the limitations of the prediction results.
+
 For a closer look:
 
 - [Portfolio evidence walkthrough](docs/portfolio_evidence_walkthrough.md) — combines existing local evaluation reports without retraining.
@@ -80,7 +86,7 @@ To repeat the check, start Docker Desktop, place your trusted model files in `lo
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\smoke_nyc311_docker.ps1
 ```
 
-The repository does not include the trained model, raw datasets, generated reports or the local MLflow database. The [evidence walkthrough](docs/portfolio_evidence_walkthrough.md) explains how to use the existing local JSON reports if you have them.
+The repository excludes trained model binaries, raw datasets, local experiment reports and MLflow databases. The frontend includes curated aggregate evaluation values. The [evidence walkthrough](docs/portfolio_evidence_walkthrough.md) explains how to use the existing local JSON reports if you have them.
 
 ## Tools and data
 
