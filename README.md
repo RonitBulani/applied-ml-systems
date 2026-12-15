@@ -29,7 +29,7 @@ Open http://127.0.0.1:4173/. This view does not offer predictions. For the full 
 | **Development evaluation** | Trained on March/September 2024; validated on March/September 2025 | Five historical validation months from September 2017 to May 2018 | 707 official test endpoints across four simulation subsets (first evaluated December 2026) |
 | **Key result** | ROC-AUC **0.948**; average precision **0.812** | Promise-based model: mean ROC-AUC **0.647**; **20.8%** precision when reviewing the highest-risk 10% | Equal-subset MAE **18.65 cycles**, versus **34.39** for the age-based baseline |
 | **What I built** | API collection and checksums, training, saved model, FastAPI, Docker, calibration diagnostics | Data and feature audits, chronological comparisons, MLflow experiments, alert-budget evaluation | Engine-level splits, historical sensor features, boosted point and quantile models, verified local inference and MLflow evidence |
-| **Current position** | Working local inference demo; investigate subgroup overconfidence | Promising retrospective ranking result; not ready for live use | Reproduced simulation benchmark; interval reliability remains under review |
+| **Current position** | Working local inference demo; investigate subgroup overconfidence | Retrospective ranking; monthly stability criterion failed | Reproduced simulation benchmark; interval reliability remains under review |
 
 These are retrospective results. NASA initially used the official test engines as a held-out simulation benchmark. Those answers have now been examined, so further use is historical reproduction. The NYC study excludes open requests, while Olist covers orders that were eventually delivered. Neither dataset provides a complete, verified history of every feature as it stood at prediction time. The 72-hour NYC threshold is my analytical choice, not an official service-level agreement.
 
@@ -50,6 +50,8 @@ The saved model runs locally through FastAPI and Docker. It demonstrates the inf
 The initial model used purchase timing and customer location. Adding the estimated delivery promise improved mean precision at a fixed top-10% review capacity from **15.6% to 20.8%** across five development folds. Adding provisional cart features raised it to **21.1%**, a relatively small further gain.
 
 I kept the simpler promise-based version as the research candidate because the extra cart features offered little improvement and their checkout-time availability is not independently verified in the archive.
+
+Against a stronger historical state and promise-band rule, the promise-based model improved mean top-10% precision by 2.039 percentage points, but the month-to-month stability criterion failed. The [evidence-only reviewer](docs/deployment_readiness.md) shows the comparison. This limits the case for further development on the same archive.
 
 A separate sigmoid calibration experiment made the probability estimates worse. The maturity audit showed that many late deliveries had not yet completed by the historical calibration cutoff. That result is part of the case study, not something I have hidden or tuned away. See the [Olist readiness review](docs/olist_model_readiness_gate.md) and [calibration analysis](docs/olist_temporal_calibration_negative_result.md).
 
@@ -109,5 +111,11 @@ The repository excludes trained model binaries, raw datasets, local experiment r
 The original data comes from [NASA C-MAPSS](https://data.nasa.gov/docs/legacy/CMAPSSData.zip), [NYC Open Data](https://data.cityofnewyork.us/resource/erm2-nwe9.json) and the [Olist Brazilian E-Commerce dataset](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce). Olist's source listing uses **CC BY-NC-SA 4.0**; its data files are not redistributed here. See the [provenance notes](docs/data_sources_and_provenance.md) for details.
 
 The September 2026 NYC data and June–August 2018 Olist data have already been examined in earlier experiments, so neither is an untouched final test set. A fresh evaluation period and better prediction-time records would be needed before moving either model towards live use.
+
+## Current scope and next steps
+
+The three case studies are complete within their retrospective research and local demonstration scope. The shared utilities, local launcher and evidence-only reviewer are retained for reproduction and learning. No additional fitting on the already examined evaluation periods is planned.
+
+The separate NYC public-status observation pilot remains an investigation of data availability and outcome maturity, not a prospective evaluation of the historical classifier. It does not block completion of the local portfolio. New operational forecasting and automated model lifecycle work will be developed separately. Public live serving and production security certification are outside the scope of this repository.
 
 The original source code is available under the [MIT licence](LICENSE). This does not change the rights or terms of any source datasets or third-party dependencies.
