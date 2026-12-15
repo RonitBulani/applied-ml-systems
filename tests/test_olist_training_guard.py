@@ -2,6 +2,7 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -65,5 +66,17 @@ time.sleep(30)
             finally:
                 child.kill()
                 child.wait(timeout=10)
-        with training.training_guard(self.db):
-            self.assertEqual(self.db.read_bytes(), b"")
+        # Process exit and filesystem lock release need not be observed at
+        # the same instant on Windows. Keep the production guard fail-fast;
+        # allow a bounded wait only in this process-recovery assertion.
+        deadline = time.monotonic() + 5
+        while True:
+            try:
+                with training.training_guard(self.db):
+                    self.assertEqual(self.db.read_bytes(), b"")
+                break
+            except ValueError as exc:
+                if (str(exc) != "Olist training already in progress for this database"
+                        or time.monotonic() >= deadline):
+                    raise
+                time.sleep(0.05)

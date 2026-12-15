@@ -23,6 +23,7 @@ from sklearn.preprocessing import OneHotEncoder
 
 from ml_common.integrity import sha256_file
 from ml_common.metrics import probability_scores
+from ml_common.classification import fit_binary
 
 FEATURES = ("complaint_type", "borough", "channel", "hour", "weekday", "month")
 COLUMNS = set(FEATURES) | {"created_date", "over_72h"}
@@ -63,7 +64,7 @@ def prep(rows, fields):
     return np.array([[r[f] for f in fields] for r in rows], dtype=object)
 
 
-def fit_model(kind, x_train, y_train, fields):
+def make_model(kind, fields):
     if kind == "constant":
         model = DummyClassifier(strategy="prior")
     else:
@@ -76,8 +77,11 @@ def fit_model(kind, x_train, y_train, fields):
             ])),
             ("model", LogisticRegression(max_iter=300, solver="lbfgs", class_weight=None)),
         ])
-    model.fit(x_train, y_train)
     return model
+
+
+def fit_model(kind, x_train, y_train, fields):
+    return fit_binary(make_model(kind, fields), x_train, y_train)
 
 
 def metrics(y, probs, threshold=0.5):
