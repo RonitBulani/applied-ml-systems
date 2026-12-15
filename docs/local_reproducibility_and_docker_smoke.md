@@ -57,3 +57,16 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\smoke_nyc311_docke
 A successful run returns `NYC311_DOCKER_REAL_MODEL_SMOKE_PASS`. Compare the model hash, probability, threshold and decision with the record for that model. If they differ, keep the original files and investigate the discrepancy.
 
 The model was trained on completed requests. This check tells you whether the container can serve the example request. Performance on newly submitted requests needs a separate evaluation.
+
+## Automated experiment checks
+
+The CI tracking job installs MLflow 3.18.1 in a disposable Python 3.14 environment with the test dependencies. It runs two scripts using synthetic inputs and separate temporary tracking directories.
+
+```powershell
+python -I -B scripts/check_olist_tracking.py
+python -I -B scripts/check_nasa_tracking.py
+```
+
+The Olist test fits the existing models on invented orders and exercises duplicate-run protection, evidence verification and receipt recovery. The NASA test records invented aggregate metrics, verifies the saved MLflow evidence and checks rejection of duplicate directories and deliberately altered metrics. Neither test accesses the historical experiment database.
+
+The NASA runtime job builds `Dockerfile.nasa` and runs the NASA unit tests with its isolated dependencies and networking disabled. It does not download C-MAPSS or run the official-endpoint benchmark in CI. For the locally verified simulation benchmark and saved-model replay, see [the NASA case study](nasa_remaining_life.md).
