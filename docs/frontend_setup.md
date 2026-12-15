@@ -4,6 +4,40 @@ The React frontend has three views: Predict, Explore and Model evaluation. The d
 
 It serves local research examples. It does not connect to a commercial order-management system or real engines, and the NYC prospective pilot has a separate evaluation target.
 
+## Start the local demo
+
+Once the two backend images, Olist experiment environment, frontend dependencies and trusted local data/model files are available, the launcher starts all four services from one terminal. It uses the existing model environments; it does not install dependencies or train models at startup. Olist still fits the verified historical fold in memory when first asked for a prediction.
+
+Prepare the images and frontend dependencies using the commands further down this guide. In Docker Desktop, use Linux containers. Stop any earlier manually started services on ports 5173 and 18081–18083 before starting the launcher. Leave the separate NYC prospective pilot running.
+
+From the repository root, set the metadata digests retained from the two model releases (not hashes newly computed from an untrusted model directory):
+
+```powershell
+$env:NYC311_METADATA_SHA256 = Read-Host "Enter the trusted NYC metadata SHA-256"
+$env:NASA_METADATA_SHA256 = Read-Host "Enter the trusted NASA metadata SHA-256"
+
+python -B scripts/run_local_demo.py --check
+python -B scripts/run_local_demo.py
+```
+
+The default paths match the Windows worktree layout used in this repository. For other layouts, set the following variables before running the launcher:
+
+| Environment variable | Default location |
+| --- | --- |
+| `OLIST_DATA_DIR` | `../applied_ml_starter/local_data/olist_raw` |
+| `OLIST_PYTHON` | `../test-client-compatibility/.venv-experiments/Scripts/python.exe` (or `bin/python` on Linux) |
+| `NYC311_MODEL_DIR` | `../applied_ml_starter/local_data/nyc311_dev_model_v1` |
+| `NASA_ARCHIVE` | `~/Downloads/CMAPSSData.zip` |
+| `NASA_MODEL_DIR` | `../nasa-remaining-life/local_data/nasa_models/v1` |
+
+Defaults are relative to the repository directory except the archive in Downloads. Use absolute paths for overrides. The launcher uses the existing `nyc311-development-api:local` and `nasa-rul-lookup:local` image tags. Rebuild them when the relevant image source or dependencies change. It never pulls or builds images automatically.
+
+The `--check` option validates required files, trusted metadata digests, unused ports, installed dependencies and local image availability without starting services. The backend services verify their own data and model artifacts at runtime. The launcher waits for each service to be ready, checks the NYC choices and NASA catalog, then starts Vite and verifies the proxied readiness routes. During startup, a temporary connection refusal or disconnect before HTTP response headers can be retried within the readiness deadline. An HTTP error, interrupted response body or invalid response fails the launch. When it prints `LOCAL_DEMO_READY`, open http://127.0.0.1:5173/. All ports bind to loopback. NASA mounts only the required source modules, archive and saved model as read-only files.
+
+Press Ctrl+C **in the launcher terminal** to stop its services. Startup errors or unexpected service exits also trigger cleanup. Logs are kept in the ignored `local_data/demo_runs/` directory. The launcher records its own unique container names and checks ownership labels before removing them. It does not stop pre-existing services or the prospective pilot. An abrupt machine or launcher termination can leave processes or containers running; if a port is occupied on restart, inspect the previous processes yourself before stopping anything. To list launcher containers, run `docker ps -a --filter label=applied-ml.local-demo.session`.
+
+The individual commands below remain available for troubleshooting and for running only one service.
+
 ## Frontend
 
 Node.js 22.12 or later (Node 24 is used in CI) and npm are needed for the frontend. From the repository root:

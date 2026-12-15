@@ -40,7 +40,7 @@ I kept the simpler promise-based version as the research candidate because the e
 
 A separate sigmoid calibration experiment made the probability estimates worse. The maturity audit showed that many late deliveries had not yet completed by the historical calibration cutoff. That result is part of the case study, not something I have hidden or tuned away. See the [Olist readiness review](docs/olist_model_readiness_gate.md) and [calibration analysis](docs/olist_temporal_calibration_negative_result.md).
 
-Olist does not have a packaged inference API. The historical archive is sufficient for this retrospective comparison, but not for claiming an operational checkout model.
+The local lookup API reproduces the historical scores. The archive is sufficient for this retrospective comparison, but not for claiming an operational checkout model.
 
 ### NASA C-MAPSS: predicting remaining life from sensor histories
 
@@ -60,7 +60,7 @@ The [architecture overview](docs/architecture_overview.md) follows the three dat
 
 The React frontend lets you choose a dataset and request an understandable prediction. Olist uses identifiers from the verified historical delivered-order archive. NASA uses a simulation subset, engine identifier and optional observed cycle. NYC uses the existing development API.
 
-The model and data services run locally in their own environments. The [frontend setup guide](docs/frontend_setup.md) describes the startup commands, the evaluation views and the limitations of the prediction results.
+The model and data services run locally in their own environments. After preparing the images and dependencies, run `python -B scripts/run_local_demo.py` to start all three services and the frontend. The [frontend setup guide](docs/frontend_setup.md) describes the prerequisites, individual startup commands, evaluation views and limitations of the prediction results.
 
 For a closer look:
 
