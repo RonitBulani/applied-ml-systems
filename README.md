@@ -8,6 +8,19 @@ I built three machine-learning case studies to work through the steps between co
 
 All three studies include data checks, retrospective evaluation and tests. I also document results that were less encouraging.
 
+## Review the results without datasets or models
+
+The evidence-only frontend shows the methods, historical comparisons and limitations for all three datasets. It needs Node.js 22.12 or later, but no Python, Docker, saved models or source data. From a fresh clone:
+
+```powershell
+cd frontend
+npm ci
+npm run build:review
+npm run preview:review
+```
+
+Open http://127.0.0.1:4173/. This view does not offer predictions. For the full local prediction demo, follow the next section.
+
 ## The three case studies
 
 | | NYC 311 | Olist | NASA C-MAPSS |
@@ -64,6 +77,7 @@ The model and data services run locally in their own environments. After prepari
 
 For a closer look:
 
+- [Deployment readiness and reviewer setup](docs/deployment_readiness.md) — evidence-only build, clean-clone checks and the limits of public deployment.
 - [Portfolio evidence walkthrough](docs/portfolio_evidence_walkthrough.md) — combines existing local evaluation reports without retraining.
 - [Technical reference and full commands](docs/technical_reference.md) — data preparation, training, model saving, inference and Docker.
 - [Local reproducibility guide](docs/local_reproducibility_and_docker_smoke.md) — environments and saved-model smoke test.
@@ -90,7 +104,7 @@ The repository excludes trained model binaries, raw datasets, local experiment r
 
 ## Tools and data
 
-**Python, pandas, NumPy, scikit-learn, FastAPI, Docker, SQLite, MLflow and GitHub Actions.** Optional experiments use additional libraries; their dependencies are kept separate from the local API.
+**Python, pandas, NumPy, scikit-learn, FastAPI, Docker, SQLite, MLflow, React, Vite, Playwright and GitHub Actions.** Optional experiments use additional libraries; their dependencies are kept separate from the local API.
 
 The original data comes from [NASA C-MAPSS](https://data.nasa.gov/docs/legacy/CMAPSSData.zip), [NYC Open Data](https://data.cityofnewyork.us/resource/erm2-nwe9.json) and the [Olist Brazilian E-Commerce dataset](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce). Olist's source listing uses **CC BY-NC-SA 4.0**; its data files are not redistributed here. See the [provenance notes](docs/data_sources_and_provenance.md) for details.
 

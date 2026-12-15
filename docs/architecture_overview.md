@@ -2,6 +2,36 @@
 
 The three case studies follow a similar path from source data to evaluation. NYC 311 has a saved model and a local prediction API. Olist remains a retrospective ranking study because the historical dataset cannot establish all the conditions needed for checkout-time use.
 
+## Prediction demo and evidence-only review
+
+The local launcher coordinates the three services and checks their readiness before starting the React frontend. Each service retains its own model, input contract and environment. Olist provides a historical lookup, not an operational checkout-time score.
+
+```mermaid
+flowchart LR
+    Local["Local prediction view<br/>React and Vite :5173"]
+    NYC["NYC FastAPI :18081<br/>Docker"]
+    Olist["Olist FastAPI :18082<br/>Python"]
+    NASA["NASA FastAPI :18083<br/>Docker"]
+    SavedNYC["Trusted NYC model"]
+    RawOlist["Verified delivered-order CSVs"]
+    SavedNASA["Verified NASA archive<br/>and trusted model bundle"]
+    Evidence["Committed aggregate evidence<br/>evidence.json"]
+    Review["Evidence-only static reviewer<br/>local preview :4173"]
+
+    Local --> NYC
+    Local --> Olist
+    Local --> NASA
+    SavedNYC --> NYC
+    RawOlist --> Olist
+    SavedNASA --> NASA
+    Evidence --> Local
+    Evidence --> Review
+```
+
+All local services bind to loopback. The historical Olist lookup verifies the source bytes and fold-level results before returning scores. NASA uses the available simulated engine history and verifies its saved model before inference. The local launcher keeps the separate NYC prospective observation pilot outside its process management.
+
+The evidence-only build reads aggregate results and offers no prediction forms or model-service requests. It needs neither the source data nor saved models. See the [frontend setup](frontend_setup.md) and [deployment readiness](deployment_readiness.md) guides.
+
 ## NYC 311 and Olist workflows
 
 ```text
@@ -61,7 +91,7 @@ The development comparison uses five chronological validation months. Training o
 
 `train_olist_mlflow_v2.py` fits the chosen comparisons inside MLflow runs. `evaluate_olist_alert_budgets.py` asks a more practical ranking question: how many late deliveries appear in the highest-risk 5% or 10% of eligible orders? The promise-based model improves this retrospective ranking, while adding cart fields makes only a small further difference.
 
-A separate calibration experiment made probability estimates worse. The maturity audit found that many eventual late deliveries had not finished by the historical calibration cutoff, making the calibration sample unrepresentative. The current decision is to keep Olist as a **research ranking study**, not to package an inference API.
+A separate calibration experiment made probability estimates worse. The maturity audit found that many eventual late deliveries had not finished by the historical calibration cutoff, making the calibration sample unrepresentative. The current decision is to keep Olist as a **research ranking study**. Its local lookup API reproduces historical scores for eligible delivered orders; it is not a checkout-time inference service.
 
 ## Shared code, tests and reproducibility
 
@@ -71,7 +101,7 @@ The classifier helper preserves the existing categorical pipelines and unrounded
 
 The read-only `scripts/check_shared_classification.py` replay compares direct and shared classifier execution on the original, checksum-verified historical sources. Run it in the original experiment environment. It checks individual probability equality within that runtime, archived metrics to six-decimal tolerance, and the relevant alert counts. It does not write new model or tracking files.
 
-The `tests/` directory covers data and feature contracts, synthetic evaluation examples, model input validation, API behaviour and update reconciliation. GitHub Actions runs the unit tests, synthetic Docker inference and recovery, disposable MLflow integration checks and isolated NASA tests. The separate `scripts/smoke_nyc311_docker.ps1` script loads a trusted local model and checks a real prediction.
+The `tests/` directory covers data and feature contracts, synthetic evaluation examples, model input validation, API behaviour and update reconciliation. GitHub Actions runs the unit tests, synthetic Docker inference and recovery, disposable MLflow integration checks, isolated NASA tests, and frontend logic and browser tests. The separate `scripts/smoke_nyc311_docker.ps1` script loads a trusted local model and checks a real prediction.
 
 Finally, `portfolio_evidence_walkthrough.py` reads previously generated aggregate JSON reports and writes a checked summary of the original NYC and Olist studies. It does not train new models or score new data. See the [walkthrough instructions](portfolio_evidence_walkthrough.md), [detailed technical reference](technical_reference.md) and [repository overview](../README.md).
 

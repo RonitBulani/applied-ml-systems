@@ -23,7 +23,7 @@ py -3.14 -m venv .venv-experiments
 
 The environment above has not been asserted to match the old MLflow database's version. `requirements-experiments.txt` intentionally does not lock an unverified MLflow version. For *exact historical reproduction*, use the versions logged in the prior MLflow run plus the actual existing local environment. Back up the SQLite database and artifact directory before testing any MLflow upgrade against historical data. The trained Olist v2 model fingerprints and prior receipt already exist; avoid rerunning `train_olist_mlflow_v2.py` against the original database because it correctly rejects a duplicate.
 
-Olist input raw CSVs belong in `local_data/olist_raw`. Only locally generated or trusted data should be used. The project does **not** provide a point-in-time Olist status snapshot, an all-orders target or an Olist inference service.
+Olist input raw CSVs belong in `local_data/olist_raw`. Only locally generated or trusted data should be used. The project does **not** provide a point-in-time Olist status snapshot or an all-orders target. The [local lookup API](frontend_setup.md) reproduces scores for eligible historical orders; it is not a checkout-time inference service.
 
 ## NYC 311 Docker smoke test
 

@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1 --strictPort",
     "build": "vite build",
+    "build:review": "node scripts/check_review_build.js --source && vite build --mode review && node scripts/check_review_build.js",
+    "preview:review": "vite preview --mode review --host 127.0.0.1 --strictPort",
     "test": "node --test src/*.test.js",
     "test:browser": "playwright test"
   },

@@ -1,6 +1,29 @@
 # Separate benchmark runtime. The repository and data are mounted at execution.
-FROM python:3.12-slim
-RUN python -m pip install --no-cache-dir --only-binary=:all: \
+ARG NASA_PYTHON_BASE_IMAGE=python:3.12-slim
+FROM ${NASA_PYTHON_BASE_IMAGE}
+# Debian 13 security fixes for the two package families found by Scout.
+# Upgrade only these installed packages if a base falls below the reviewed minimum.
+RUN set -eu; \
+    . /etc/os-release; \
+    if [ "${VERSION_CODENAME:-}" != trixie ]; then echo "Unreviewed Debian base" >&2; exit 1; fi; \
+    check_security_versions() { \
+        for pkg in libc-bin libc6; do \
+            dpkg --compare-versions "$(dpkg-query -W -f='${Version}' "$pkg")" ge '2.41-12+deb13u6' || return 1; \
+        done; \
+        for pkg in libssl3t64 openssl openssl-provider-legacy; do \
+            dpkg --compare-versions "$(dpkg-query -W -f='${Version}' "$pkg")" ge '3.5.10-1~deb13u1' || return 1; \
+        done; \
+    }; \
+    if ! check_security_versions; then \
+        apt-get update; \
+        apt-get install -y --no-install-recommends --only-upgrade \
+            libc-bin libc6 libssl3t64 openssl openssl-provider-legacy; \
+        rm -rf /var/lib/apt/lists/*; \
+    fi; \
+    check_security_versions
+RUN printf '%s\n' 'pip==26.3.1 --hash=sha256:5a08f47025d7d2502ca1434017098ba9ad26ab253cbfde8065aa4accc0d22afb' | \
+    python -m pip install --no-cache-dir --only-binary=:all: --require-hashes --no-deps -r /dev/stdin \
+    && python -m pip install --no-cache-dir --only-binary=:all: \
     numpy==2.3.5 scipy==1.17.0 scikit-learn==1.8.0 joblib==1.5.3 threadpoolctl==3.6.0 \
     && python -m pip check
 ENV OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1

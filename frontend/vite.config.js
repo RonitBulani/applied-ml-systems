@@ -7,16 +7,22 @@ const proxy = (name, port) => ({
   proxyTimeout: 65000,
 });
 
-export default defineConfig({
-  server: {
-    host: "127.0.0.1",
-    port: 5173,
-    strictPort: true,
-    fs: { strict: true, allow: [fileURLToPath(new URL(".", import.meta.url))] },
-    proxy: {
-      "/api/nyc/": proxy("nyc", 18081),
-      "/api/olist/": proxy("olist", 18082),
-      "/api/nasa/": proxy("nasa", 18083),
+export default defineConfig(({ mode }) => {
+  const review = mode === "review";
+  return {
+    base: review ? "./" : "/",
+    build: { outDir: review ? "dist-review" : "dist" },
+    preview: { host: "127.0.0.1", port: 4173, strictPort: true, proxy: {} },
+    server: {
+      host: "127.0.0.1",
+      port: 5173,
+      strictPort: true,
+      fs: { strict: true, allow: [fileURLToPath(new URL(".", import.meta.url))] },
+      proxy: review ? {} : {
+        "/api/nyc/": proxy("nyc", 18081),
+        "/api/olist/": proxy("olist", 18082),
+        "/api/nasa/": proxy("nasa", 18083),
+      },
     },
-  },
+  };
 });

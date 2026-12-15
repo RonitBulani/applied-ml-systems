@@ -44,5 +44,6 @@ venv/
 # Local React frontend dependencies, build and browser test output
 /frontend/node_modules/
 /frontend/dist/
+/frontend/dist-review/
 /frontend/test-results/
 /frontend/playwright-report/
