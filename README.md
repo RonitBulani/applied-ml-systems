@@ -1,23 +1,24 @@
 # Applied ML Systems
 
-I built two machine-learning case studies to work through the steps between collecting data and deciding whether a model is useful. They cover different problems, but both involve the same questions: can I trust the data, does the model perform consistently over time, and what would need to change before using it in practice?
+I built three machine-learning case studies to work through the steps between collecting data and deciding whether a model is useful. They cover different problems, but all involve the same questions: can I trust the data, does the model perform consistently over time, and what would need to change before using it in practice?
 
 - **NYC 311** looks at whether completed service requests took more than 72 hours to close. It includes a saved classifier and a working local prediction API.
 - **Olist** looks at late deliveries in historical e-commerce orders. It focuses on ranking orders for review, tracking experiments and checking whether the available data could support a real checkout-time decision.
+- **NASA C-MAPSS** estimates remaining operating cycles for simulated turbofan engines. It includes engine-level evaluation, saved point and quantile regression models, and local inference.
 
-Both studies include chronological evaluation, data checks and tests. They also document results that were less encouraging, rather than just the best model scores.
+All three studies include data checks, retrospective evaluation and tests. I also document results that were less encouraging.
 
-## The two case studies
+## The three case studies
 
-| | NYC 311 | Olist |
-| --- | --- | --- |
-| **Prediction task** | Closure taking more than 72 hours, among completed requests | Delivery after the estimated date, among eventually delivered orders |
-| **Development evaluation** | Trained on March/September 2024; validated on March/September 2025 | Five historical validation months from September 2017 to May 2018 |
-| **Key result** | ROC-AUC **0.948**; average precision **0.812** | Promise-based model: mean ROC-AUC **0.647**; **20.8%** precision when reviewing the highest-risk 10% |
-| **What I built** | API collection and checksums, training, saved model, FastAPI, Docker, calibration diagnostics | Data and feature audits, chronological comparisons, MLflow experiments, alert-budget evaluation |
-| **Current position** | Working local inference demo; investigate subgroup overconfidence | Promising retrospective ranking result; not ready for live use |
+| | NYC 311 | Olist | NASA C-MAPSS |
+| --- | --- | --- | --- |
+| **Prediction task** | Closure taking more than 72 hours, among completed requests | Delivery after the estimated date, among eventually delivered orders | Remaining operating cycles for a simulated engine |
+| **Development evaluation** | Trained on March/September 2024; validated on March/September 2025 | Five historical validation months from September 2017 to May 2018 | 707 official test endpoints across four simulation subsets (first evaluated December 2026) |
+| **Key result** | ROC-AUC **0.948**; average precision **0.812** | Promise-based model: mean ROC-AUC **0.647**; **20.8%** precision when reviewing the highest-risk 10% | Equal-subset MAE **18.65 cycles**, versus **34.39** for the age-based baseline |
+| **What I built** | API collection and checksums, training, saved model, FastAPI, Docker, calibration diagnostics | Data and feature audits, chronological comparisons, MLflow experiments, alert-budget evaluation | Engine-level splits, historical sensor features, boosted point and quantile models, verified local inference and MLflow evidence |
+| **Current position** | Working local inference demo; investigate subgroup overconfidence | Promising retrospective ranking result; not ready for live use | Reproduced simulation benchmark; interval reliability remains under review |
 
-These are development results, not independent prospective evaluations. The NYC study excludes open requests, while Olist covers orders that were eventually delivered. Neither dataset provides a complete, verified history of every feature as it stood at prediction time. The 72-hour NYC threshold is my analytical choice, not an official service-level agreement.
+These are retrospective results. NASA initially used the official test engines as a held-out simulation benchmark. Those answers have now been examined, so further use is historical reproduction. The NYC study excludes open requests, while Olist covers orders that were eventually delivered. Neither dataset provides a complete, verified history of every feature as it stood at prediction time. The 72-hour NYC threshold is my analytical choice, not an official service-level agreement.
 
 ## What I found
 
@@ -41,9 +42,19 @@ A separate sigmoid calibration experiment made the probability estimates worse. 
 
 Olist does not have a packaged inference API. The historical archive is sufficient for this retrospective comparison, but not for claiming an operational checkout model.
 
+### NASA C-MAPSS: predicting remaining life from sensor histories
+
+I compared an age-based median remaining-life estimate with regression models using the most recent 20 cycles of sensor readings. Histogram gradient boosting with operating-condition-adjusted sensor means and trends gave the best point estimates among the tested methods.
+
+On the first official endpoint evaluation, the model reduced equal-subset mean absolute error by 45.8%. All four subsets improved. The point model still overestimated remaining life by more than 20 cycles for 23.0% of engines on average across the subsets.
+
+The intervals were less consistent. After calibration, FD003 achieved 73% coverage against the intended 80%. I retained the original predictions and documented the error. Further tuning requires separate evaluation data. The saved models independently reproduced all 707 predictions in Docker.
+
+The [NASA case study and reproduction guide](docs/nasa_remaining_life.md) explains the methods, local inference and MLflow records. These experiments use simulated engines and do not establish a maintenance decision policy.
+
 ## How the repository is organised
 
-The [architecture overview](docs/architecture_overview.md) follows both datasets from collection and validation through to evaluation and the final decisions. The studies share small checksum and probability-metric helpers in `ml_common/`; the models and their evaluation rules remain separate.
+The [architecture overview](docs/architecture_overview.md) follows the three datasets from collection and validation through to evaluation and the final decisions. NYC 311 and Olist share small checksum and probability-metric helpers in `ml_common/`; the models and their evaluation rules remain separate.
 
 For a closer look:
 
@@ -75,8 +86,8 @@ The repository does not include the trained model, raw datasets, generated repor
 
 **Python, pandas, NumPy, scikit-learn, FastAPI, Docker, SQLite, MLflow and GitHub Actions.** Optional experiments use additional libraries; their dependencies are kept separate from the local API.
 
-The original data comes from [NYC Open Data](https://data.cityofnewyork.us/resource/erm2-nwe9.json) and the [Olist Brazilian E-Commerce dataset](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce). Olist's source listing uses **CC BY-NC-SA 4.0**; its data files are not redistributed here. See the [provenance notes](docs/data_sources_and_provenance.md) for details.
+The original data comes from [NASA C-MAPSS](https://data.nasa.gov/docs/legacy/CMAPSSData.zip), [NYC Open Data](https://data.cityofnewyork.us/resource/erm2-nwe9.json) and the [Olist Brazilian E-Commerce dataset](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce). Olist's source listing uses **CC BY-NC-SA 4.0**; its data files are not redistributed here. See the [provenance notes](docs/data_sources_and_provenance.md) for details.
 
 The September 2026 NYC data and June–August 2018 Olist data have already been examined in earlier experiments, so neither is an untouched final test set. A fresh evaluation period and better prediction-time records would be needed before moving either model towards live use.
 
-The original source code is available under the [MIT licence](LICENSE). This does not change the licences of the NYC and Olist datasets or any third-party dependencies.
+The original source code is available under the [MIT licence](LICENSE). This does not change the rights or terms of any source datasets or third-party dependencies.

@@ -2,15 +2,16 @@
 
 This document retains the detailed methods and command-line instructions from the original README. For the shorter project overview, start with the [main README](../README.md).
 
-Two applied machine-learning case studies, built to examine the full path from raw data to reproducible evaluation—and to separate working engineering components from research-only results.
+Three applied machine-learning case studies examine the path from raw data to reproducible evaluation and local inference.
 
 - **NYC 311:** A completed-request closure-delay classifier, with data audits, chronological development validation, a saved model, and a **locally verified FastAPI/Docker prediction service**.
 - **Olist:** A retrospective delivered-order lateness ranking study, with chronological folds, feature-provenance checks, **actual-fit MLflow experiments**, and an investigated calibration failure.
+- **NASA C-MAPSS:** Remaining-life regression using simulated engine histories, verified saved models and retrospective MLflow evidence. See the [NASA case study and reproduction guide](nasa_remaining_life.md).
 - **Shared utilities:** Tested file checksums and binary classification probability metrics. Dataset-specific targets, evaluation rules and model lifecycles remain separate.
 
-**Scope:** NYC 311 inference is a local development demonstration, not a production service or an all-incoming-request model. Olist has no packaged inference model or API, and its probabilities are not deployment-ready.
+**Scope:** NYC 311 inference is a local development demonstration, not a production service or an all-incoming-request model. Olist has no packaged inference model or API, and its probabilities are not deployment-ready. NASA inference is a local simulation research demonstration, with no validated real-world maintenance policy.
 
-## Portfolio walkthrough: two case studies, different readiness levels
+## NYC and Olist evidence walkthrough
 
 Start with the [read-only, reproducible evidence walkthrough](portfolio_evidence_walkthrough.md). It combines already-generated NYC 311 and Olist evaluation reports into a checked local receipt; it does not retrain or rescore models. Review the [cross-dataset prediction-time and maturity gates](prediction_time_and_maturity_gates.md), [NYC monitoring decision](nyc311_monitoring_decision_record.md), and [Olist ranking readiness](olist_model_readiness_gate.md) for the decisions and remaining limitations.
 

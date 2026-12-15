@@ -24,6 +24,16 @@
 
 **Data rights (source listing checked 2026-12-13):** The [original Olist Kaggle dataset](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce) currently lists **Creative Commons Attribution–NonCommercial–ShareAlike 4.0 International (CC BY-NC-SA 4.0)**. Attribute Olist and link to the source and [licence terms](https://creativecommons.org/licenses/by-nc-sa/4.0/). Reuse of the *dataset* must respect the non-commercial and share-alike terms; this is not a licence granted to this repository's original source code. The exact downloaded dataset version and the downstream treatment of modified datasets have not been independently verified. Do not bundle raw CSVs with a public release; the absence of raw CSVs from Git is intentional.
 
+## NASA C-MAPSS
+
+**Source:** A. Saxena and K. Goebel, NASA Ames Prognostics Data Repository (2008). [Original C-MAPSS archive](https://data.nasa.gov/docs/legacy/CMAPSSData.zip).
+
+The dataset contains simulated turbofan degradation trajectories. The exact archive used here has SHA-256 `74bef434a34db25c7bf72e668ea4cd52afe5f2cf8e44367c55a82bfd91a5a34f`. It contains 709 training engines and 707 official test engines across FD001–FD004. The count of 249 FD004 training engines follows the trajectory file itself.
+
+The repository validates source bytes, separates fitting and calibration engines, and checks the original endpoint prediction checksum before scoring official answer files. The official endpoints have been examined. They must be treated as consumed test evidence.
+
+Raw files, trained binaries and local tracking stores are excluded from Git. The MIT licence covers the original repository code. It does not establish redistribution rights for the source archive or study artifacts. The [NASA reproduction guide](nasa_remaining_life.md) describes the local inputs and evaluation scope.
+
 ## Reproduction record
 
 The verified local Olist v2 receipt identifies three actual-fit MLflow runs and a source/configuration fingerprint. Its raw source checksums protect against accidental dataset substitution, but **do not by themselves prove the official dataset release version or historical immutability**. The local NYC Docker smoke test separately verified the saved development model and an end-to-end prediction.
