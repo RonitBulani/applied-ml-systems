@@ -1,0 +1,6 @@
+# Separate benchmark runtime. The repository and data are mounted at execution.
+FROM python:3.12-slim
+RUN python -m pip install --no-cache-dir --only-binary=:all: \
+    numpy==2.3.5 scipy==1.17.0 scikit-learn==1.8.0 joblib==1.5.3 threadpoolctl==3.6.0 \
+    && python -m pip check
+ENV OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1

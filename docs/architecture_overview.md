@@ -1,8 +1,8 @@
 # How Applied ML Systems is put together
 
-The two case studies follow a similar path from source data to evaluation, but they do not have the same outcome. NYC 311 has a saved model and a local prediction API. Olist remains a retrospective ranking study because the historical dataset cannot establish all the conditions needed for checkout-time use.
+The three case studies follow a similar path from source data to evaluation. NYC 311 has a saved model and a local prediction API. Olist remains a retrospective ranking study because the historical dataset cannot establish all the conditions needed for checkout-time use.
 
-## The two workflows
+## NYC 311 and Olist workflows
 
 ```text
 NYC 311 public API                              Olist historical CSVs
@@ -28,6 +28,18 @@ Decision: INVESTIGATE                            Decision: research candidate
        +------------- Evidence walkthrough ---------------+
                   reads existing aggregate reports
 ```
+
+## NASA C-MAPSS workflow
+
+The NASA case study uses a separate regression pipeline.
+
+1. `nasa_cmapss.py` checks the archive, engine identifiers, cycle order and sensor values.
+2. `nasa_features.py` splits engines before fitting preprocessing and generates 43 features using the current age and the preceding 20 sensor readings.
+3. `nasa_benchmark.py` fits point and quantile models, calibrates the intervals and reproduces the fixed endpoint evaluation.
+4. `nasa_model.py` saves the fitted estimators, preprocessing centres and calibration adjustments. Inference verifies model bytes and metadata before loading a trusted artifact.
+5. `nasa_uncertainty.py` examines interval coverage and directional errors. `nasa_tracking.py` records the archived scores and saved-model verification evidence in a separate MLflow store.
+
+The [case study](nasa_remaining_life.md) includes the result, limitations and local commands. The historical NYC and Olist evidence walkthrough remains separate.
 
 ## NYC 311: from the API to a local model
 
