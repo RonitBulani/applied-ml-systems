@@ -164,6 +164,25 @@ def verify_endpoints(bundle, archive_path):
     return actual
 
 
+def verification_receipt(directory, metadata_pin, prediction_sha):
+    """Describe the completed local verification, including the verifier source."""
+    if prediction_sha != PREDICTIONS:
+        raise ValueError("Unexpected prediction checksum")
+    metadata_raw = (Path(directory) / METADATA_NAME).read_bytes()
+    if digest(metadata_raw) != metadata_pin.lower():
+        raise ValueError("Metadata checksum mismatch")
+    metadata = json.loads(metadata_raw)
+    if digest((Path(directory) / MODEL_NAME).read_bytes()) != metadata["model_sha256"]:
+        raise ValueError("Model checksum mismatch")
+    root = Path(__file__).resolve().parent
+    return dict(schema="nasa-verification-v1", metadata_sha256=metadata_pin.lower(),
+                model_sha256=metadata["model_sha256"], source_sha256=ARCHIVE_SHA256,
+                prediction_sha256=prediction_sha, endpoints=sum(COUNTS.values()),
+                runtime=metadata["runtime"], labels_read=False, refit=False,
+                verifier_source={name: digest((root / name).read_bytes()) for name in
+                    ("nasa_model.py", "nasa_cmapss.py", "nasa_features.py", "nasa_benchmark.py")})
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -174,6 +193,7 @@ if __name__ == "__main__":
     verify.add_argument("directory", type=Path)
     verify.add_argument("archive", type=Path)
     verify.add_argument("--metadata-sha256", required=True)
+    verify.add_argument("--receipt", type=Path)
     infer = commands.add_parser("infer")
     infer.add_argument("directory", type=Path)
     infer.add_argument("subset", choices=COUNTS)
@@ -186,7 +206,13 @@ if __name__ == "__main__":
     else:
         bundle = load_bundle(args.directory, args.metadata_sha256)
         if args.command == "verify":
-            print("Prediction SHA256", verify_endpoints(bundle, args.archive))
+            prediction_sha = verify_endpoints(bundle, args.archive)
+            print("Prediction SHA256", prediction_sha)
+            if args.receipt is not None:
+                record = verification_receipt(args.directory, args.metadata_sha256, prediction_sha)
+                with args.receipt.open("x", encoding="utf-8") as output:
+                    json.dump(record, output, sort_keys=True, indent=2, allow_nan=False)
+                print("Verification receipt saved", args.receipt)
             print("NASA_SAVED_MODEL_PASS | 707 endpoints | no refit or labels")
         else:
             with args.history.open("rb") as source:
