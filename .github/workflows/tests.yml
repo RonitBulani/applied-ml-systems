@@ -45,6 +45,8 @@ jobs:
           else:
               raise AssertionError('Readiness should be 503 without a model mount')
           PY
+      - name: Verify synthetic model predictions and failure recovery
+        run: python -B scripts/smoke_nyc311_synthetic.py --docker nyc311-development-api:ci
       - name: Container logs
         if: always()
         run: docker logs nyc311-ci || true

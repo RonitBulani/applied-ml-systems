@@ -27,7 +27,18 @@ Olist input raw CSVs belong in `local_data/olist_raw`. Only locally generated or
 
 ## NYC 311 Docker smoke test
 
-The CI job checks that the container starts and reports that the model is unavailable. The local test uses a saved model to check the response to `example_request.json`.
+The CI job checks that the container starts and reports that the model is unavailable. It also creates a temporary synthetic classifier inside the built image and checks real HTTP predictions, invalid inputs, the rejection of incorrect metadata pins and corrupted or missing models, and recovery after restarting with the original fixture.
+
+Run the synthetic check locally without using any downloaded data or development model files.
+
+```powershell
+docker build --tag nyc311-development-api:local .
+python -B scripts/smoke_nyc311_synthetic.py --docker nyc311-development-api:local
+```
+
+Expect `NYC311_SYNTHETIC_DOCKER_PASS`. The script uses a dynamically assigned loopback port, temporary model files and uniquely named containers. It removes the containers and fixture files when finished. The classifier is fitted to invented records solely for this API check.
+
+The separate real-model test uses a saved development model to check the response to `example_request.json`.
 
 Start Docker Desktop with Linux containers on x86-64. The script expects `metadata.json` and `model.joblib` in `local_data/nyc311_dev_model_v1`. Use files from a trusted training run. [Set the metadata hash](nyc311_release_check.md) in the same PowerShell session, then run the script from the repository root.
 

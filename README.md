@@ -72,7 +72,7 @@ python -m pip install -r requirements-ci.txt
 python -m unittest discover -s tests -v
 ```
 
-GitHub Actions runs the tests and checks that the container starts without a model. I tested the prediction endpoint separately using the saved NYC 311 model. For the Brooklyn street condition request in `example_request.json`, the model estimated a 47.44% probability of closure taking more than 72 hours. This exceeded the 40% threshold.
+GitHub Actions runs the tests, checks readiness without a model and exercises the API with a temporary synthetic classifier. I tested the prediction endpoint separately using the saved NYC 311 model. For the Brooklyn street condition request in `example_request.json`, the model estimated a 47.44% probability of closure taking more than 72 hours. This exceeded the 40% threshold.
 
 To repeat the check, start Docker Desktop, place your trusted model files in `local_data/nyc311_dev_model_v1` and [set `NYC311_METADATA_SHA256`](docs/nyc311_release_check.md) in the same PowerShell session.
 
