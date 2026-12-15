@@ -53,8 +53,7 @@ def widening(ids, actual, low, high):
     return max(0., float(errors[order[index]]))
 
 
-def fit_predict(x, y, inputs):
-    """Fit the frozen point and quantile models using fitting windows only."""
+def _checked_arrays(x, y, inputs):
     x, y, inputs = map(np.asarray, (x, y, inputs))
     if (x.ndim != 2 or x.shape[1] != 43 or not len(x)
             or inputs.ndim != 2 or inputs.shape[1] != 43 or not len(inputs)
@@ -63,20 +62,42 @@ def fit_predict(x, y, inputs):
             or (y < 0).any()):
         raise ValueError("Invalid fitting or prediction arrays")
 
-    def train(loss, quantile=None):
+    return x, y, inputs
+
+
+def fit_estimators(x, y):
+    """Fit the three frozen estimators without reading endpoint observations."""
+    x, y, _ = _checked_arrays(x, y, x)
+    models = []
+    for loss, quantile in (("absolute_error", None), ("quantile", .1), ("quantile", .9)):
         model = HistGradientBoostingRegressor(
             loss=loss, quantile=quantile, max_iter=75, max_leaf_nodes=12,
             min_samples_leaf=15, early_stopping=False, random_state=42,
         )
         model.fit(x, y)
+        models.append(model)
+    return tuple(models)
+
+
+def predict_estimators(models, inputs):
+    inputs = np.asarray(inputs)
+    if (inputs.ndim != 2 or inputs.shape[1] != 43 or not len(inputs)
+            or not np.isfinite(inputs).all() or len(models) != 3):
+        raise ValueError("Invalid prediction arrays or estimators")
+    predictions = []
+    for model in models:
         prediction = model.predict(inputs)
         if prediction.shape != (len(inputs),) or not np.isfinite(prediction).all():
             raise ValueError("Invalid estimator output")
-        return np.maximum(0, prediction)
-
-    point = train("absolute_error")
-    low, high = np.sort([train("quantile", .1), train("quantile", .9)], axis=0)
+        predictions.append(np.maximum(0, prediction))
+    point, low, high = predictions
+    low, high = np.sort([low, high], axis=0)
     return point, low, high
+
+
+def fit_predict(x, y, inputs):
+    x, y, inputs = _checked_arrays(x, y, inputs)
+    return predict_estimators(fit_estimators(x, y), inputs)
 
 
 def predict(training, endpoints):
