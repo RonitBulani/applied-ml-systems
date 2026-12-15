@@ -9,11 +9,14 @@ import hashlib
 import json
 import platform
 import sys
+import sqlite3
+from contextlib import closing, contextmanager
 from pathlib import Path
 
 import numpy as np
 import sklearn
 
+from olist_provenance import capture, digest
 from ml_common.integrity import sha256_file
 from compare_olist_promise_features import load_cases, make_model
 from evaluate_olist_alert_budgets import calibration, top_budget
@@ -30,6 +33,21 @@ BUDGETS = (0.05, 0.10)
 
 
 
+INPUT_COLUMNS = tuple(FEATURES) + tuple(CART_FEATURES) + ("promised_calendar_days",)
+
+
+def selected_columns(estimator):
+    """Return source columns in preprocessing order, before one-hot encoding."""
+    prep = estimator.named_steps["preprocess"]
+    if prep.remainder != "drop":
+        raise ValueError("Unexpected preprocessing remainder")
+    indices = [i for _, _, columns in prep.transformers for i in columns]
+    if (not indices or any(type(i) is not int or not 0 <= i < len(INPUT_COLUMNS)
+                           for i in indices) or len(set(indices)) != len(indices)):
+        raise ValueError("Invalid feature selection")
+    return [INPUT_COLUMNS[i] for i in indices]
+
+
 def source_manifest(data_dir):
     files = {}
     for filename in SOURCE_FILES:
@@ -41,6 +59,7 @@ def source_manifest(data_dir):
 
 
 def configuration_fingerprint(manifest, months=VALIDATION_MONTHS, gap_days=PURCHASE_GAP_DAYS):
+    # Preserve the historical duplicate key, including the full input schema.
     payload = {
         "manifest": manifest, "months": list(months), "gap_days": gap_days,
         "models": list(MODELS), "feature_order": list(FEATURES) + list(CART_FEATURES)
@@ -66,13 +85,45 @@ def prepare_folds(cases, months=VALIDATION_MONTHS, gap_days=PURCHASE_GAP_DAYS):
     return folds
 
 
-def train_and_record(data_dir, tracking_db, receipt_path, experiment=EXPERIMENT):
-    if receipt_path.exists():
-        raise ValueError(f"Receipt exists; refusing duplicate run: {receipt_path}")
+@contextmanager
+def training_guard(tracking_db):
+    """Serialise cooperating Olist trainers sharing a local SQLite database.
+
+    Hold a write reservation on a separate, permanent file. Never delete the
+    file to release a lock. Closing the connection releases the reservation
+    without blocking MLflow's own writes to the tracking database.
+    """
     if not tracking_db.is_file():
         raise ValueError(f"Existing MLflow database not found: {tracking_db}")
+    database = tracking_db.resolve(strict=True)
+    lock = database.with_name(database.name + ".olist-lock.sqlite")
+    if lock.is_symlink() or (lock.exists() and lock.samefile(database)):
+        raise ValueError("Invalid Olist training lock path")
+    try:
+        with closing(sqlite3.connect(lock, timeout=0)) as guard:
+            try:
+                guard.execute("BEGIN IMMEDIATE")
+            except sqlite3.OperationalError as exc:
+                if getattr(exc, "sqlite_errorcode", None) == sqlite3.SQLITE_BUSY:
+                    raise ValueError("Olist training already in progress for this database") from exc
+                raise
+            yield
+    except sqlite3.Error as exc:
+        raise ValueError(f"Olist SQLite operation failed: {exc}") from exc
+
+
+def train_and_record(data_dir, tracking_db, receipt_path, experiment=EXPERIMENT):
+    with training_guard(tracking_db):
+        return _train_locked(data_dir, tracking_db, receipt_path, experiment)
+
+
+def _train_locked(data_dir, tracking_db, receipt_path, experiment):
+    if receipt_path.exists():
+        raise ValueError(f"Receipt exists; refusing duplicate run: {receipt_path}")
     manifest = source_manifest(data_dir)
     fingerprint = configuration_fingerprint(manifest)
+    provenance = capture()
+    provenance["data_manifest_sha256"] = digest(manifest)
     cases, eligibility = load_cases(data_dir)
     x = np.asarray([row[2] for row in cases], dtype=object)
     y = np.asarray([row[3] for row in cases], dtype=int)
@@ -99,7 +150,11 @@ def train_and_record(data_dir, tracking_db, receipt_path, experiment=EXPERIMENT)
     mlflow.set_experiment(experiment)
     run_ids = {}
     results = {}
+    feature_map = {}
+    evidence_hashes = {}
     for name in MODELS:
+        columns = selected_columns(make_model(name))
+        feature_map[name] = columns
         model_results = []
         with mlflow.start_run(run_name=f"actual_fit_{name}", tags={
             "origin": "actual_training",
@@ -109,14 +164,18 @@ def train_and_record(data_dir, tracking_db, receipt_path, experiment=EXPERIMENT)
             "untouched_test_claimed": "false",
             "configuration_sha256": fingerprint,
             "model_variant": name,
+            "training_git_head": provenance["git_head"] or "unknown",
+            "training_sources_state": provenance["training_sources_state"],
+            "source_sha256": provenance["source_sha256"],
+            "runtime_sha256": provenance["runtime_sha256"],
+            "data_manifest_sha256": provenance["data_manifest_sha256"],
         }) as run:
             mlflow.log_params({
                 "model": name,
                 "purchase_gap_days": PURCHASE_GAP_DAYS,
                 "validation_months": ",".join(VALIDATION_MONTHS),
                 "pipeline": "LogisticRegression(max_iter=500); fold fitted preprocessing",
-                "feature_columns": ",".join(list(FEATURES) + list(CART_FEATURES)
-                                            + ["promised_calendar_days"]),
+                "feature_columns": ",".join(columns),
                 "python_version": platform.python_version(),
                 "sklearn_version": sklearn.__version__,
                 "numpy_version": np.__version__,
@@ -124,6 +183,8 @@ def train_and_record(data_dir, tracking_db, receipt_path, experiment=EXPERIMENT)
             })
             for month, train, valid, start, latest_purchase in folds:
                 estimator = make_model(name)
+                if selected_columns(estimator) != columns:
+                    raise ValueError("Feature selection changed between folds")
                 estimator.fit(x[train], y[train])
                 p = estimator.predict_proba(x[valid])[:, 1]
                 metrics = evaluate(y[valid], p)
@@ -164,12 +225,13 @@ def train_and_record(data_dir, tracking_db, receipt_path, experiment=EXPERIMENT)
                     ])), 6)
             mlflow.log_metrics({"mean_" + k: v for k, v in means.items()})
             # Write aggregate-only metadata; no feature rows, predictions or identities.
-            mlflow.log_dict({
+            evidence = {
                 "status": "OLIST_V2_ACTUAL_FIT_DEVELOPMENT",
                 "model": name, "fingerprint": fingerprint,
                 "source_files": manifest, "eligibility": dict(sorted(eligibility.items())),
-                "feature_order": list(FEATURES) + list(CART_FEATURES)
-                                 + ["promised_calendar_days"],
+                "provenance": provenance,
+                "feature_order": columns,
+                "input_schema": list(INPUT_COLUMNS),
                 "validation_months": list(VALIDATION_MONTHS),
                 "purchase_gap_days": PURCHASE_GAP_DAYS,
                 "folds": model_results,
@@ -182,7 +244,10 @@ def train_and_record(data_dir, tracking_db, receipt_path, experiment=EXPERIMENT)
                     "The previously examined June-August 2018 period is excluded.",
                     "Large month-level calibration errors remain; no deployment claim.",
                 ],
-            }, "development_evidence.json")
+            }
+            mlflow.log_dict(evidence, "development_evidence.json")
+            evidence_hashes[name] = digest(evidence)
+            mlflow.set_tag("evidence_sha256", evidence_hashes[name])
             run_ids[name] = run.info.run_id
             results[name] = means
     receipt = {
@@ -194,6 +259,9 @@ def train_and_record(data_dir, tracking_db, receipt_path, experiment=EXPERIMENT)
         "validation_months": list(VALIDATION_MONTHS),
         "purchase_gap_days": PURCHASE_GAP_DAYS,
         "run_ids": run_ids,
+        "feature_columns_by_model": feature_map,
+        "evidence_sha256": evidence_hashes,
+        "provenance": provenance,
         "means": results,
         "limitations": "Historical development only; no model or data rows logged.",
     }
